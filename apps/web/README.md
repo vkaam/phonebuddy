@@ -23,6 +23,12 @@ URL is HTTPS. Otherwise it removes any stale config from the artifact, so the
 published shell stays in its clear unconfigured state. Do not use the local
 localhost URL for a hosted release.
 
+The dev tenant ID, SPA client ID and API scope come from the manual `Azure dev
+Entra registrations` workflow, which creates the dev registrations and prints
+those values (no secret). The SPA's local redirect URI is
+`http://localhost:5173` (the Vite dev server). See
+[the dev Entra registrations page](../../docs/infra-entra-dev.md).
+
 The current dev preview is
 [thankful-wave-01ad93d0f.3.azurestaticapps.net](https://thankful-wave-01ad93d0f.3.azurestaticapps.net).
 Set the API base URL to the separately hosted API origin only after that HTTPS

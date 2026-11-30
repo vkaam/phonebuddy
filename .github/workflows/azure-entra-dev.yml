@@ -1,0 +1,53 @@
+name: Azure dev Entra registrations
+
+# Creates or reuses the dev API and SPA app registrations in the nonproduction
+# tenant and prints their public IDs for the Actions Variables. It creates no
+# client secret. Needs the one-time owner grant in docs/infra-entra-dev.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_origin:
+        description: Exact dev Static Web App origin (https, no path or trailing slash)
+        required: true
+        default: https://thankful-wave-01ad93d0f.3.azurestaticapps.net
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-dev-entra
+  cancel-in-progress: false
+
+jobs:
+  register:
+    if: github.repository == 'vkaam/phonebuddy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: dev
+    outputs:
+      PHONEBUDDY_DEV_ENTRA_TENANT_ID: ${{ steps.entra.outputs.PHONEBUDDY_DEV_ENTRA_TENANT_ID }}
+      PHONEBUDDY_DEV_ENTRA_CLIENT_ID: ${{ steps.entra.outputs.PHONEBUDDY_DEV_ENTRA_CLIENT_ID }}
+      PHONEBUDDY_DEV_ENTRA_API_CLIENT_ID: ${{ steps.entra.outputs.PHONEBUDDY_DEV_ENTRA_API_CLIENT_ID }}
+      PHONEBUDDY_DEV_API_SCOPE: ${{ steps.entra.outputs.PHONEBUDDY_DEV_API_SCOPE }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Create or reuse the dev registrations
+        id: entra
+        env:
+          # The expected nonproduction tenant, set once by the owner. The script
+          # stops unless the signed-in tenant equals it.
+          ENTRA_TENANT_ID: ${{ vars.PHONEBUDDY_DEV_ENTRA_TENANT_ID }}
+          WEB_ORIGIN: ${{ inputs.web_origin }}
+        run: python3 -B scripts/entra_registrations.py --environment dev --web-origin "$WEB_ORIGIN"
