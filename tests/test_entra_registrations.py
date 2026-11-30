@@ -27,11 +27,14 @@ class FakeGraph:
         self.principals = set()
         self.calls = []
 
-    def __call__(self, method, url, body=None):
+    def __call__(self, method, url, body=None, create_if_missing=False):
         self.calls.append((method, url, body))
         if "applications(uniqueName='" in url:
             name = url.split("uniqueName='")[1].split("'")[0]
             if method == 'PATCH':
+                # Like Graph: a unique-name PATCH of a missing app 404s without the create header.
+                if name not in self.apps and not create_if_missing:
+                    raise er.RegistrationError('404 without Prefer: create-if-missing')
                 app = self.apps.setdefault(name, {'id': f'obj-{name}', 'appId': {
                     er.API_UNIQUE_NAME: API_ID, er.SPA_UNIQUE_NAME: SPA_ID}[name]})
                 app['body'] = body
@@ -126,6 +129,22 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(len(graph.apps), 2)
         posts = [call for call in graph.calls if call[0] == 'POST']
         self.assertEqual(len(posts), 2)  # one service principal per app, never repeated
+
+    def test_upsert_sends_the_create_if_missing_header_to_az(self):
+        captured = []
+
+        class Done:
+            returncode, stdout = 0, '{}'
+
+        original = er.subprocess.run
+        er.subprocess.run = lambda command, **kwargs: captured.append(command) or Done()
+        try:
+            er.az_rest('PATCH', er.upsert_url(er.API_UNIQUE_NAME), {}, create_if_missing=True)
+            er.az_rest('GET', er.GRAPH + '/servicePrincipals')
+        finally:
+            er.subprocess.run = original
+        self.assertIn('Prefer=create-if-missing', captured[0])
+        self.assertNotIn('Prefer=create-if-missing', captured[1])
 
     def test_never_creates_a_secret_or_certificate(self):
         graph = FakeGraph()

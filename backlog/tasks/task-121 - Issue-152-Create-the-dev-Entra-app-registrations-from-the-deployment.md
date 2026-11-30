@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-22T09:31:00Z'
-updated_date: '2026-11-30T15:10:00Z'
+updated_date: '2026-11-30T15:11:00Z'
 labels: []
 dependencies: []
 modified_files:
@@ -44,10 +44,12 @@ The owner decided on 2026-11-22 that the deployment, not the owner by hand, crea
 Context 2026-11-22: the API settings preflight (scripts/api_settings.py) and the web config generator expect the registration outputs as public Actions Variables: PHONEBUDDY_DEV_ENTRA_TENANT_ID, PHONEBUDDY_DEV_ENTRA_API_CLIENT_ID (new, API app), PHONEBUDDY_DEV_ENTRA_CLIENT_ID (SPA), PHONEBUDDY_DEV_API_SCOPE, plus SQL ones. Until they exist, the main dev release stops at the settings preflight.
 
 Added scripts/entra_registrations.py (Graph upsert by uniqueName, dev-only, tenant guard) and manual workflow azure-entra-dev.yml.
+
+Review fix: unique-name upsert now sends Prefer: create-if-missing (test added); docs state OwnedBy sufficiency for service principals is unproven until TASK-123.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added scripts/entra_registrations.py and the manual dev-only workflow azure-entra-dev.yml. The step upserts the dev API registration (v2 tokens, one 'access' scope, SPA pre-authorized) and SPA registration (redirects only to the dev Static Web App origin and http://localhost:5173) by fixed unique name, so reruns are idempotent. It refuses any environment other than dev and any signed-in tenant other than the expected nonproduction tenant, creates no secret or certificate, and publishes the four public values as step/job outputs and a run summary. docs/infra-entra-dev.md documents the one-time Application.ReadWrite.OwnedBy grant, why it is least privilege, and how to revoke it; the policy and web README link to it. Verification: 12 new tests (fake Graph, guards, idempotency, no-secret, workflow shape) pass; quality.py passes; run_required_unittests.py ran 282 tests with 3 errors, all in test_release_test.py failing to bind a local socket in this sandbox (unrelated). Not proven live: Graph behaviour (OwnedBy create/upsert/service principal) needs a real run, covered by TASK-123. Hand-made registrations with other names are not adopted.
+Added scripts/entra_registrations.py and the manual dev-only workflow azure-entra-dev.yml. The step upserts the dev API registration (v2 tokens, one 'access' scope, SPA pre-authorized) and SPA registration (redirects only to the dev Static Web App origin and http://localhost:5173) by fixed unique name using Prefer: create-if-missing, so reruns are idempotent. It refuses any environment other than dev and any signed-in tenant other than the expected nonproduction tenant, creates no secret or certificate, and publishes the four public values as job outputs and a run summary. docs/infra-entra-dev.md documents the one-time Application.ReadWrite.OwnedBy grant, how to revoke it, and that its sufficiency for service principal creation is unproven live. Verification: 13 new tests pass; quality.py passes; run_required_unittests.py has 3 errors in test_release_test.py, which cannot bind a local socket in this sandbox. Not proven live: Graph behaviour (TASK-123).
 <!-- SECTION:FINAL_SUMMARY:END -->

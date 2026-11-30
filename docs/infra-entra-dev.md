@@ -65,7 +65,14 @@ exactly one, once, in the nonproduction tenant:
   with admin consent, on the dev deployment identity's service principal (the
   GitHub OIDC app used by the `dev` environment).
 
-Why this is the least privilege: it lets the identity create applications and
+Not yet proven live: Microsoft's documentation for creating service principals
+may list `Application.ReadWrite.All` as the least privileged permission rather
+than `Application.ReadWrite.OwnedBy`. If the first run fails at the service
+principal step with an authorization error, do not widen the grant silently: stop
+and reconsider hand creation (runbook sections 1 and 2), or have the owner create
+the two service principals by hand. TASK-123 records the live result.
+
+Why `OwnedBy` is the intended least privilege: it lets the identity create applications and
 service principals and then manage only those it owns. It cannot read or change
 other applications, users, groups, roles, policies or consent grants. Do not grant
 `Application.ReadWrite.All`, `Directory.ReadWrite.All`, any role assignment, or

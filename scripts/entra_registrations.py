@@ -93,9 +93,10 @@ def upsert_url(unique_name):
     return f"{GRAPH}/applications(uniqueName='{urllib.parse.quote(unique_name)}')"
 
 
-def az_rest(method, url, body=None):
-    command = ['az', 'rest', '--method', method, '--url', url, '--headers', 'Content-Type=application/json',
-               '--output', 'json']
+def az_rest(method, url, body=None, create_if_missing=False):
+    # Graph creates a missing application on a unique-name PATCH only with this header.
+    headers = ['Content-Type=application/json'] + (['Prefer=create-if-missing'] if create_if_missing else [])
+    command = ['az', 'rest', '--method', method, '--url', url, '--headers', *headers, '--output', 'json']
     if body is not None:
         command += ['--body', json.dumps(body)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=120)
@@ -107,7 +108,7 @@ def az_rest(method, url, body=None):
 
 def upsert_application(rest, unique_name, body):
     """Create the application if its unique name is new, otherwise update it in place."""
-    rest('PATCH', upsert_url(unique_name), body)
+    rest('PATCH', upsert_url(unique_name), body, create_if_missing=True)
     found = rest('GET', f"{upsert_url(unique_name)}?$select=id,appId")
     if not found.get('appId') or not _GUID.fullmatch(found['appId']):
         raise RegistrationError(f'Graph did not return an app ID for {unique_name}.')
