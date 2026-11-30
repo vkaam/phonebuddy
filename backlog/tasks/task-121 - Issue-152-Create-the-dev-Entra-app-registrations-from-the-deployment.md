@@ -1,10 +1,11 @@
 ---
 id: TASK-121
 title: Issue 152 - Create the dev Entra app registrations from the deployment
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-22T09:31:00Z'
-updated_date: '2026-11-22T11:08:00Z'
+updated_date: '2026-11-30T15:07:00Z'
 labels: []
 dependencies: []
 priority: high
