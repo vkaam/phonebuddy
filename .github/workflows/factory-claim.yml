@@ -1,0 +1,138 @@
+name: Factory claim
+
+# Claims one named task: runs the claim check and, only if it passes, creates the
+# task's recorded branch, marks the task In Progress and assigned, pushes and
+# opens the draft PR that is the visible claim. See docs/issue-backlog-governance.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Task to claim, for example TASK-136
+        required: true
+        type: string
+      assignee:
+        description: Assignee to record on the task
+        required: false
+        default: "@claude"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-claim-${{ inputs.task }}
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    name: Claim task
+    if: github.repository == 'vkaam/phonebuddy' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Pushes and PRs made with GITHUB_TOKEN do not start Quality or Task link,
+      # so the claim needs an owner-supplied token with contents, pull requests
+      # and issues write access on this repository.
+      GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      TASK: ${{ inputs.task }}
+      ASSIGNEE: ${{ inputs.assignee }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_TOKEN }}
+      - name: Claim the task
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
+            exit 1
+          fi
+          if ! printf '%s' "$TASK" | grep -Eq '^TASK-[1-9][0-9]*$'; then
+            echo "::error::Input task must look like TASK-12."
+            exit 1
+          fi
+          if ! printf '%s' "$ASSIGNEE" | grep -Eq '^@[A-Za-z0-9][A-Za-z0-9-]*$'; then
+            echo "::error::Input assignee must look like @name."
+            exit 1
+          fi
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git checkout --detach origin/main
+
+          # The branch, issue and title come from the task record on main, never from issue text.
+          mkdir -p artifacts
+          python3 -B - > artifacts/task.env <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts")
+          import backlog_consistency as b
+          task = b.load_tasks(b.ROOT, "origin/main")[os.environ["TASK"]]
+          issue = b.issue_url(task, os.environ["REPO"])
+          print("BRANCH=" + b.field(task, "Branch"))
+          print("ISSUE=" + issue.rsplit("/", 1)[1])
+          print("VERIFY=" + b.field(task, "Verify"))
+          print("TITLE=" + " ".join(task["meta"]["title"].split()))
+          PY
+          BRANCH=$(sed -n 's/^BRANCH=//p' artifacts/task.env)
+          ISSUE=$(sed -n 's/^ISSUE=//p' artifacts/task.env)
+          VERIFY=$(sed -n 's/^VERIFY=//p' artifacts/task.env)
+          TITLE=$(sed -n 's/^TITLE=//p' artifacts/task.env)
+          if ! printf '%s' "$BRANCH" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]*$' \
+            || ! git check-ref-format --branch "$BRANCH" >/dev/null || [ "$BRANCH" = main ]; then
+            echo "::error::Task $TASK has no usable Branch line."
+            exit 1
+          fi
+
+          # A second run on a claimed task is a no-op.
+          OPEN=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[].number')
+          if [ -n "$OPEN" ]; then
+            echo "$TASK is already claimed by PR #$OPEN; nothing to do."
+            exit 0
+          fi
+          if [ -n "$(git ls-remote --heads origin "refs/heads/$BRANCH")" ]; then
+            echo "::error::Branch $BRANCH exists without an open PR; resolve it by hand."
+            exit 1
+          fi
+
+          if ! python3 -B scripts/backlog_consistency.py --base origin/main --task "$TASK" \
+            --branch "$BRANCH" --output artifacts/claim.json > artifacts/claim.out; then
+            python3 -B - > artifacts/comment.md <<'PY'
+          import json, os
+          report = json.load(open("artifacts/claim.json"))
+          print(f"The claim job did not claim {os.environ['TASK']}, so no branch, push or PR was made.\n")
+          for error in report.get("errors") or ["The claim check could not run."]:
+              print(f"- {error}")
+          print(f"\nRun: {os.environ['GITHUB_SERVER_URL']}/{os.environ['REPO']}/actions/runs/{os.environ['GITHUB_RUN_ID']}")
+          PY
+            gh issue comment "$ISSUE" --repo "$REPO" --body-file artifacts/comment.md
+            echo "::error::Claim check failed for $TASK."
+            exit 1
+          fi
+          grep -q '"claim_verified": true' artifacts/claim.json
+
+          git checkout -b "$BRANCH" origin/main
+          npm install --global backlog.md@1.55.3
+          backlog task edit "$TASK" -s "In Progress" -a "$ASSIGNEE"
+          CHANGED=$(git status --porcelain --untracked-files=all -- . ':!artifacts' | cut -c4-)
+          if [ -z "$CHANGED" ] || printf '%s\n' "$CHANGED" | grep -qv '^backlog/'; then
+            echo "::error::The claim must change only files under backlog/."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- backlog
+          git commit -m "[$TASK] Claim task"
+          git push origin "refs/heads/$BRANCH"
+
+          {
+            echo "Claims $TASK for #$ISSUE. This draft PR is the claim; the claim job made only the task record change."
+            echo
+            echo "Refs #$ISSUE"
+            echo
+            echo "Verify: $VERIFY"
+            echo
+            echo "The claim check is a snapshot, not a lock."
+          } > artifacts/pr.md
+          gh pr create --repo "$REPO" --draft --base main --head "$BRANCH" \
+            --title "[$TASK] $TITLE" --body-file artifacts/pr.md

@@ -76,6 +76,35 @@ unclaimed, another open PR names the task, or the branch already has a merged
 PR. To resume your own claim, run the check from the claimed branch, where the
 task is In Progress and assigned.
 
+#### Claim job (optional)
+
+The `Factory claim` workflow does the claim steps for one named task. The owner
+starts it from **Actions > Factory claim > Run workflow** on `main`, naming the
+task (and optionally the assignee to record, default `@claude`). It starts only
+from that manual trigger, only when the repository owner runs it, and runs one
+at a time per task. It then:
+
+1. reads the task's `Branch:`, issue and `Verify:` lines from the record on
+   `main` (never from issue text);
+2. does nothing if an open PR already exists on that branch, and fails if the
+   branch exists without a PR;
+3. runs the claim check above. If it does not pass, it comments the reasons on
+   the issue and makes no branch, push or PR;
+4. otherwise creates the branch from the latest `origin/main`, sets the task In
+   Progress and assigned with the Backlog CLI, commits only files under
+   `backlog/`, pushes, and opens a draft PR titled `[TASK-n] ...` whose body has
+   `Refs #N` and the task's `Verify` line.
+
+It needs a repository secret `FACTORY_TOKEN`, a token the owner creates with
+contents, pull requests and issues write access on this repository. Pushes and
+PRs made with the default `GITHUB_TOKEN` do not start `Quality` or `Task link`.
+
+It narrows the claim race but does not remove it: the claim check is still a
+snapshot, and two runs for different tasks or a person claiming by hand between
+the check and the draft PR can still collide. Its task-level lock is only the
+per-task concurrency group. The job does not choose tasks, implement them, mark
+PRs ready, review, merge or change labels.
+
 ### 4. Implement
 
 Stay within `Scope`. If you need more paths, ask the owner, then record the
