@@ -58,6 +58,32 @@ ordering with `--dep TASK-n`. Rules:
 - A task record can be committed on the branch that implements it, or several
   can land together in a PR that changes only `backlog/`. Both pass Task link.
 
+#### Triage job (optional)
+
+The `Factory triage` workflow does stage 2 for one issue. It starts only from
+an `issues: labeled` event where the label is `approved` and the person adding
+it is the repository owner, so other users, other labels and the events handled
+by `claude.yml` never start it. It runs one at a time per issue. It then:
+
+1. skips, with a comment on the issue saying why, when the issue is closed, no
+   longer has `approved`, already has tasks (an `Issue:` line naming it under
+   `backlog/`), or already has a `triage/gh-N` branch or PR;
+2. runs the pinned Claude Code action with a restricted tool list (read, search,
+   the `backlog` CLI and the offline consistency check) to draft tasks with the
+   header, acceptance criteria and `--dep` ordering described above;
+3. fails, commenting on the issue, if nothing was drafted, anything outside
+   `backlog/` changed, or `backlog_consistency.py --offline` does not pass;
+4. otherwise pushes `triage/gh-N` and opens a PR with `Refs #N` that changes
+   only `backlog/`, for the owner to review.
+
+It needs the repository secrets `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_TOKEN`
+(the same owner-created token as the claim job: contents, pull requests and
+issues write access). PRs made with the default `GITHUB_TOKEN` do not start
+`Quality` or `Task link`. The agent never adds or removes labels, widens a
+scope, claims or implements tasks, pushes or merges; the workflow itself pushes.
+Drafted tasks are a proposal until the owner merges the PR. Live proof against
+a real approval is a separate follow-up task.
+
 ### 3. Claim
 
 ```sh
