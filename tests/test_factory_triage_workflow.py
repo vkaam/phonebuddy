@@ -28,7 +28,9 @@ class FactoryTriageWorkflowTests(unittest.TestCase):
         self.assertIn('permissions:\n  contents: read', WORKFLOW)
         self.assertNotIn('id-token', WORKFLOW)
         self.assertNotIn('secrets.GITHUB_TOKEN', WORKFLOW)
-        self.assertNotIn('github.token', WORKFLOW)
+        # Only the Claude action gets the read-only token (its collaborator check).
+        self.assertEqual(WORKFLOW.count('github.token'), 1)
+        self.assertIn('github_token: ${{ github.token }}', WORKFLOW)
         self.assertIn('persist-credentials: false', WORKFLOW)
 
     def test_uses_owner_token_and_the_pinned_claude_action(self):
