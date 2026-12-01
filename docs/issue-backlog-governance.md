@@ -60,6 +60,14 @@ ordering with `--dep TASK-n`. Rules:
 
 ### 3. Claim
 
+Claim every task with the `Factory claim` workflow (see
+[Claim job](#claim-job)). Agents dispatch it, with the owner's
+credentials, using `gh workflow run factory-claim.yml --ref main -f task=TASK-n`
+(the task record must already be on `main`), wait for the
+draft PR it opens and continue on the task's branch. Do not claim by hand. The
+manual steps below are the fallback, used only when the owner says the workflow
+or its token is unavailable, and they are what the workflow itself performs:
+
 ```sh
 git fetch origin
 python3 -B scripts/backlog_consistency.py --base origin/main --task TASK-n --branch agent/gh-123-short-name
@@ -76,10 +84,11 @@ unclaimed, another open PR names the task, or the branch already has a merged
 PR. To resume your own claim, run the check from the claimed branch, where the
 task is In Progress and assigned.
 
-#### Claim job (optional)
+#### Claim job
 
 The `Factory claim` workflow does the claim steps for one named task. The owner
-starts it from **Actions > Factory claim > Run workflow** on `main`, naming the
+starts it from **Actions > Factory claim > Run workflow** on `main`, or an agent
+acting with the owner's credentials runs `gh workflow run`, naming the
 task (and optionally the assignee to record, default `@claude`). It starts only
 from that manual trigger, only when the repository owner runs it, and runs one
 at a time per task. It then:
