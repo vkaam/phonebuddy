@@ -50,16 +50,37 @@ To Do task whose issue is approved and whose dependencies are Done. Respect any
 requested priority and never take over someone else's task. If nothing is
 eligible, report why.
 
-Before claiming or resuming a task, run:
+Claim a task only with the `Factory claim` workflow. Never create the task
+branch, set the task In Progress or open the claim draft PR by hand for a task
+that has not been claimed. Dispatch it for one task:
+
+```sh
+gh workflow run factory-claim.yml --ref main -f task=TASK-ID
+```
+
+The workflow runs the claim check itself. When it passes, it creates the task's
+recorded branch from the latest `origin/main`, sets the task In Progress and
+assigned, pushes and opens the draft PR with `[TASK-ID]` in the title. That draft
+PR is the claim. Wait for the run to finish (`gh run watch`), then fetch and
+check out the recorded branch and continue there. If the run does not open a PR,
+the claim did not happen: read the comment on the issue or the run log, report
+the reason and do not claim another way. A run for a task that already has an
+open PR does nothing; resume from that branch instead.
+
+Only the repository owner's account can dispatch the workflow. If you cannot
+dispatch it, ask the owner to; do not work around it.
+
+To resume a task that is already claimed, fetch and check out its branch and run:
 
 ```sh
 git fetch origin
 python3 -B scripts/backlog_consistency.py --base origin/main --task TASK-ID --branch RECORDED-BRANCH
 ```
 
-Require exit code 0 and `"claim_verified": true`. Then set the task In Progress
-and assign yourself through the CLI, push the branch and open a draft PR with
-`[TASK-ID]` in the title straight away. That draft PR is your claim.
+Require exit code 0 and `"claim_verified": true`. Use that same command to
+diagnose why a claim was refused, but not to claim by hand. The manual claim in
+[the governance doc](docs/issue-backlog-governance.md) is only for when the owner
+says the workflow or its token is unavailable.
 
 ## Taking work through review and merge
 
