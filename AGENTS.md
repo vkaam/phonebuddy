@@ -50,9 +50,10 @@ To Do task whose issue is approved and whose dependencies are Done. Respect any
 requested priority and never take over someone else's task. If nothing is
 eligible, report why.
 
-Claim a task only with the `Factory claim` workflow. Never create the task
-branch, set the task In Progress or open the claim draft PR by hand for a task
-that has not been claimed. Dispatch it for one task:
+Claim a task only with the `Factory claim` workflow. Never claim by hand: do
+not create the task branch, set the task In Progress or open the claim draft PR
+yourself. The task record must already be on `main`, because the workflow reads
+it from there. Dispatch it for one task:
 
 ```sh
 gh workflow run factory-claim.yml --ref main -f task=TASK-ID
@@ -61,9 +62,11 @@ gh workflow run factory-claim.yml --ref main -f task=TASK-ID
 The workflow runs the claim check itself. When it passes, it creates the task's
 recorded branch from the latest `origin/main`, sets the task In Progress and
 assigned, pushes and opens the draft PR with `[TASK-ID]` in the title. That draft
-PR is the claim. Wait for the run to finish (`gh run watch`), then fetch and
+PR is the claim. Wait for the run to finish (`gh run list --workflow
+factory-claim.yml`, then `gh run watch RUN-ID`), then fetch and
 check out the recorded branch and continue there. If the run does not open a PR,
-the claim did not happen: read the comment on the issue or the run log, report
+the claim did not happen: read the comment on the issue or the run log (it also
+fails when the branch already exists without a PR), report
 the reason and do not claim another way. A run for a task that already has an
 open PR does nothing; resume from that branch instead.
 

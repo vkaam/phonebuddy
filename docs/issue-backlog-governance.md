@@ -61,8 +61,9 @@ ordering with `--dep TASK-n`. Rules:
 ### 3. Claim
 
 Claim every task with the `Factory claim` workflow (see
-[Claim job](#claim-job)). Agents dispatch it with
-`gh workflow run factory-claim.yml --ref main -f task=TASK-n`, wait for the
+[Claim job](#claim-job)). Agents dispatch it, with the owner's
+credentials, using `gh workflow run factory-claim.yml --ref main -f task=TASK-n`
+(the task record must already be on `main`), wait for the
 draft PR it opens and continue on the task's branch. Do not claim by hand. The
 manual steps below are the fallback, used only when the owner says the workflow
 or its token is unavailable, and they are what the workflow itself performs:
