@@ -61,7 +61,11 @@ update the dev preview; test and production are not deployed by this workflow.
 Their settings must be scoped to their own builds and artifacts. Public browser
 configuration must never contain secrets. The Entra app registrations,
 Variables and pilot membership steps for dev are in
-[the dev sign-in and API setup runbook](dev-sign-in-runbook.md).
+[the dev sign-in and API setup runbook](dev-sign-in-runbook.md). The dev
+registrations are created by the manual `Azure dev Entra registrations`
+workflow, which fails closed outside dev and the nonproduction tenant; its
+one-time owner permission grant and revocation are in
+[the dev Entra registrations page](infra-entra-dev.md).
 
 Use distinct resource groups, data, secrets, workload identities, deployment
 identities and access assignments for each environment, even if subscriptions

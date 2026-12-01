@@ -1,12 +1,20 @@
 ---
 id: TASK-121
 title: Issue 152 - Create the dev Entra app registrations from the deployment
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-11-22T09:31:00Z'
-updated_date: '2026-11-22T11:08:00Z'
+updated_date: '2026-11-30T15:11:00Z'
 labels: []
 dependencies: []
+modified_files:
+  - scripts/entra_registrations.py
+  - .github/workflows/azure-entra-dev.yml
+  - tests/test_entra_registrations.py
+  - docs/infra-entra-dev.md
+  - docs/azure-delivery-policy.md
+  - apps/web/README.md
 priority: high
 ordinal: 104000
 ---
@@ -24,14 +32,24 @@ The owner decided on 2026-11-22 that the deployment, not the owner by hand, crea
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A repeatable deployment step creates or reuses the dev API registration (exposed scope) and the dev SPA registration (redirect URIs for the dev web origin and local development only) idempotently
-- [ ] #2 The step runs only against the dev nonproduction tenant and fails closed if run for test, prod or another tenant
-- [ ] #3 The tenant ID, SPA client ID, API client ID and API scope are published as non-secret outputs for the four web Actions Variables and the API settings; no client secret is created, stored or logged
-- [ ] #4 The one-time owner permission grant is documented with the least privilege required and how to revoke it
+- [x] #1 A repeatable deployment step creates or reuses the dev API registration (exposed scope) and the dev SPA registration (redirect URIs for the dev web origin and local development only) idempotently
+- [x] #2 The step runs only against the dev nonproduction tenant and fails closed if run for test, prod or another tenant
+- [x] #3 The tenant ID, SPA client ID, API client ID and API scope are published as non-secret outputs for the four web Actions Variables and the API settings; no client secret is created, stored or logged
+- [x] #4 The one-time owner permission grant is documented with the least privilege required and how to revoke it
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Context 2026-11-22: the API settings preflight (scripts/api_settings.py) and the web config generator expect the registration outputs as public Actions Variables: PHONEBUDDY_DEV_ENTRA_TENANT_ID, PHONEBUDDY_DEV_ENTRA_API_CLIENT_ID (new, API app), PHONEBUDDY_DEV_ENTRA_CLIENT_ID (SPA), PHONEBUDDY_DEV_API_SCOPE, plus SQL ones. Until they exist, the main dev release stops at the settings preflight.
+
+Added scripts/entra_registrations.py (Graph upsert by uniqueName, dev-only, tenant guard) and manual workflow azure-entra-dev.yml.
+
+Review fix: unique-name upsert now sends Prefer: create-if-missing (test added); docs state OwnedBy sufficiency for service principals is unproven until TASK-123.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added scripts/entra_registrations.py and the manual dev-only workflow azure-entra-dev.yml. The step upserts the dev API registration (v2 tokens, one 'access' scope, SPA pre-authorized) and SPA registration (redirects only to the dev Static Web App origin and http://localhost:5173) by fixed unique name using Prefer: create-if-missing, so reruns are idempotent. It refuses any environment other than dev and any signed-in tenant other than the expected nonproduction tenant, creates no secret or certificate, and publishes the four public values as job outputs and a run summary. docs/infra-entra-dev.md documents the one-time Application.ReadWrite.OwnedBy grant, how to revoke it, and that its sufficiency for service principal creation is unproven live. Verification: 13 new tests pass; quality.py passes; run_required_unittests.py has 3 errors in test_release_test.py, which cannot bind a local socket in this sandbox. Not proven live: Graph behaviour (TASK-123).
+<!-- SECTION:FINAL_SUMMARY:END -->
