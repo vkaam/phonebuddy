@@ -24,10 +24,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      # PRs opened with GITHUB_TOKEN do not start Quality or Task link, so the
-      # owner supplies a token with contents, pull requests and issues write
-      # access. It is used only by the steps that comment, push and open the PR.
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      # FACTORY_TOKEN is deliberately not set here: PRs opened with GITHUB_TOKEN
+      # do not start Quality or Task link, so the owner supplies it, and only the
+      # gate and PR steps (GH_TOKEN) and the action's github_token receive it.
       ISSUE: ${{ github.event.issue.number }}
       ISSUE_STATE: ${{ github.event.issue.state }}
       REPO: ${{ github.repository }}

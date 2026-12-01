@@ -33,6 +33,9 @@ class FactoryTriageWorkflowTests(unittest.TestCase):
 
     def test_uses_owner_token_and_the_pinned_claude_action(self):
         self.assertIn('secrets.FACTORY_TOKEN', WORKFLOW)
+        self.assertNotIn('FACTORY_TOKEN: ${{', WORKFLOW)
+        job_env = WORKFLOW.split('    env:\n', 1)[1].split('    steps:', 1)[0]
+        self.assertNotIn('secrets.', job_env)
         self.assertIn('secrets.CLAUDE_CODE_OAUTH_TOKEN', WORKFLOW)
         pin = 'anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67'
         self.assertIn(pin, WORKFLOW)
