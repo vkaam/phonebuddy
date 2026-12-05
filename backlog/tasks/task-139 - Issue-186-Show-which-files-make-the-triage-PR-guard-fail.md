@@ -1,9 +1,11 @@
 ---
 id: TASK-139
 title: Issue 186 - Show which files make the triage PR guard fail
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-05T10:33:00Z'
+updated_date: '2026-12-05T11:44:00Z'
 labels:
   - task
 dependencies: []
