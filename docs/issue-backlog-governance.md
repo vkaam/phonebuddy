@@ -73,12 +73,16 @@ by `claude.yml` never start it. It runs one at a time per issue. It then:
    header, acceptance criteria and `--dep` ordering described above;
 3. fails, commenting on the issue, if nothing was drafted, anything outside
    `backlog/` changed, or `backlog_consistency.py --offline` does not pass;
+   the log shows the working tree after the agent, and the failure names the
+   paths outside `backlog/`;
 4. otherwise pushes `triage/gh-N` and opens a PR with `Refs #N` that changes
    only `backlog/`, for the owner to review.
 
 It needs the repository secrets `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_TOKEN`
-(the same owner-created token as the claim job: contents, pull requests and
-issues write access). PRs made with the default `GITHUB_TOKEN` do not start
+(the same owner-created token as the claim job: a fine-grained token limited to
+this repository with contents, pull requests and issues write access, plus
+administration read, which the Claude Code action needs to check the actor's
+permission). PRs made with the default `GITHUB_TOKEN` do not start
 `Quality` or `Task link`. The agent never adds or removes labels, widens a
 scope, claims or implements tasks, pushes or merges; the workflow itself pushes.
 Drafted tasks are a proposal until the owner merges the PR. Live proof against
@@ -131,7 +135,8 @@ at a time per task. It then:
    `Refs #N` and the task's `Verify` line.
 
 It needs a repository secret `FACTORY_TOKEN`, a token the owner creates with
-contents, pull requests and issues write access on this repository. Pushes and
+contents, pull requests and issues write access on this repository (a
+fine-grained token also needs administration read for the triage job). Pushes and
 PRs made with the default `GITHUB_TOKEN` do not start `Quality` or `Task link`.
 
 It narrows the claim race but does not remove it: the claim check is still a

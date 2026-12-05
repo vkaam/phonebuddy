@@ -55,13 +55,22 @@ class FactoryTriageWorkflowTests(unittest.TestCase):
         self.assertNotIn('--add-label', WORKFLOW)
 
     def test_pr_is_backlog_only_validated_and_refs_the_issue(self):
-        self.assertIn("grep -qv '^backlog/'", WORKFLOW)
+        self.assertIn("grep -v '^backlog/'", WORKFLOW)
+        self.assertIn('the agent changed files outside backlog/: $OUTSIDE', WORKFLOW)
         self.assertIn('backlog_consistency.py --offline', WORKFLOW)
         self.assertLess(WORKFLOW.index('--offline > artifacts'), WORKFLOW.index('push origin'))
         self.assertIn('git add -- backlog', WORKFLOW)
         self.assertIn('Refs #$ISSUE', WORKFLOW)
         self.assertNotIn('Closes #', WORKFLOW)
         self.assertNotIn('--force', WORKFLOW)
+
+    def test_guard_failure_names_the_offending_paths(self):
+        guard = WORKFLOW.split('- name: Open the Backlog-only PR', 1)[1]
+        status = "git status --porcelain --untracked-files=all -- . ':!artifacts'"
+        self.assertIn('::group::Working tree after the agent', guard)
+        self.assertLess(guard.index('::group::Working tree after the agent'), guard.index('CHANGED=$('))
+        self.assertIn(status, guard.split('CHANGED=$(', 1)[0])
+        self.assertIn('|| true', guard.split('OUTSIDE=$(', 1)[1].split('\n', 1)[0])
 
 
 if __name__ == '__main__':

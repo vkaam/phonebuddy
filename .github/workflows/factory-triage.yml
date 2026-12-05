@@ -101,10 +101,14 @@ jobs:
             echo "::error::$1"
             exit 1
           }
+          echo "::group::Working tree after the agent"
+          git status --porcelain --untracked-files=all -- . ':!artifacts'
+          echo "::endgroup::"
           CHANGED=$(git status --porcelain --untracked-files=all -- . ':!artifacts' | cut -c4-)
           [ -n "$CHANGED" ] || fail "the agent created no tasks."
-          if printf '%s\n' "$CHANGED" | grep -qv '^backlog/'; then
-            fail "the agent changed files outside backlog/."
+          OUTSIDE=$(printf '%s\n' "$CHANGED" | grep -v '^backlog/' | head -n 20 | paste -sd ' ' - || true)
+          if [ -n "$OUTSIDE" ]; then
+            fail "the agent changed files outside backlog/: $OUTSIDE"
           fi
           python3 -B scripts/backlog_consistency.py --offline > artifacts/consistency.out \
             || fail "the drafted tasks failed backlog_consistency.py --offline."
