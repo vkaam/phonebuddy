@@ -85,6 +85,8 @@ administration read, which the Claude Code action needs to check the actor's
 permission). PRs made with the default `GITHUB_TOKEN` do not start
 `Quality` or `Task link`. The agent never adds or removes labels, widens a
 scope, claims or implements tasks, pushes or merges; the workflow itself pushes.
+The Claude action runs with the read-only `GITHUB_TOKEN`, because its actor
+permission check is refused (403) when given the owner's fine-grained token.
 Drafted tasks are a proposal until the owner merges the PR. Live proof against
 a real approval is a separate follow-up task.
 
