@@ -72,6 +72,7 @@ class FactoryTriageWorkflowTests(unittest.TestCase):
         self.assertIn('::group::Working tree after the agent', guard)
         self.assertLess(guard.index('::group::Working tree after the agent'), guard.index('CHANGED=$('))
         self.assertIn(status, guard.split('CHANGED=$(', 1)[0])
+        self.assertIn("git status --porcelain -z", guard.split('CHANGED=$(', 1)[1].split('\n', 1)[0])
         self.assertIn('|| true', guard.split('OUTSIDE=$(', 1)[1].split('\n', 1)[0])
 
 
