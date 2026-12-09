@@ -1,10 +1,11 @@
 ---
 id: TASK-115
 title: Complete and prove the SIP gateway and TURN relay in a live pilot environment
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-11-19T04:21:00Z'
+updated_date: '2026-12-09T17:45:00Z'
 labels: []
 dependencies:
   - TASK-65
