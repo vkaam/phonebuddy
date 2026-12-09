@@ -8,6 +8,7 @@ runs this from main, never from files the agent wrote.
 
 import argparse
 import json
+import posixpath
 import re
 import sys
 from pathlib import Path
@@ -51,9 +52,14 @@ def named_in(issue_text, item):
     return re.search(pattern, issue_text) is not None
 
 
+def normalized(path):
+    """Collapse ./ and .. segments; the result never starts with ./ (dot-directories are kept)."""
+    return posixpath.normpath(path.strip())
+
+
 def protected(path):
-    path = path.lstrip('./')
-    return any(path == p or path.startswith(p if p.endswith('/') else p + '/') for p in PROTECTED)
+    path = normalized(path)
+    return any(path == p.rstrip('/') or path.startswith(p if p.endswith('/') else p + '/') for p in PROTECTED)
 
 
 def decide(task_files, issue_text, extra_reasons=()):
@@ -79,7 +85,8 @@ def decide(task_files, issue_text, extra_reasons=()):
         paths = scope_paths(scope)
         total += len(paths)
         for item in paths:
-            if re.search(r'[*?\[\]{}]', item) or item.strip('./') == '':
+            if re.search(r'[*?\[\]{}]', item) or normalized(item) in ('.', '') \
+                    or normalized(item).startswith(('..', '/')):
                 reasons.append(f'{name}: scope "{item}" is a wildcard or the whole repository')
             elif protected(item):
                 reasons.append(f'{name}: scope "{item}" is a protected path')

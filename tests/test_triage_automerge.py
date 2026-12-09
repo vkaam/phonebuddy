@@ -49,10 +49,17 @@ class TriageAutoMergeTests(unittest.TestCase):
             self.assertFalse(self.decide(self.task(scope=scope), issue=ISSUE + ' apps/web/** . *')['auto_merge'], scope)
 
     def test_protected_paths_need_review(self):
-        for path in ('.github/workflows/ci.yml', 'scripts/check.py', 'infra/main.bicep', 'AGENTS.md',
-                     'docs/issue-backlog-governance.md', './scripts/x.py'):
-            result = self.decide(self.task(scope=path), issue=ISSUE + ' ' + path.lstrip('./'))
+        for path in ('.github/workflows/ci.yml', '.claude/settings.json', 'scripts/check.py', 'infra/main.bicep',
+                     'AGENTS.md', 'docs/issue-backlog-governance.md', './scripts/x.py', './.github/x.yml',
+                     'apps/../.github/x.yml', 'backlog/config.yml'):
+            # Name the exact path in the issue so only the protected rule can reject it.
+            result = self.decide(self.task(scope=path), issue=ISSUE + ' ' + path)
+            self.assertTrue(any('protected path' in r for r in result['reasons']), path)
             self.assertFalse(result['auto_merge'], path)
+
+    def test_paths_that_escape_the_repository_need_review(self):
+        for path in ('../x.py', '/etc/passwd', 'apps/../../x.py'):
+            self.assertFalse(self.decide(self.task(scope=path), issue=ISSUE + ' ' + path)['auto_merge'], path)
 
     def test_scope_not_named_in_the_issue_needs_review(self):
         result = self.decide(self.task(scope='apps/web/src/other.ts'))
