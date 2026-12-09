@@ -171,6 +171,38 @@ change with `backlog task edit` and a note such as `Scope amended by @vkaam on
 2026-11-18: reason`. Never weaken a required check to get a PR through. Run the
 task's `Verify` commands and record progress with `--append-notes`.
 
+#### Implement job
+
+The `Factory implement` workflow implements a claimed task. It starts only from
+a `pull_request: opened` event where the PR is a draft, its title starts with
+`[TASK-`, its head branch starts with `agent/` and lives in this repository, the
+PR author is the repository owner (the claim job's PR), and the repository
+variable `FACTORY_AUTOPILOT` is `true` (the owner's kill switch; off by
+default). It runs one at a time per PR. It then:
+
+1. reads the issue, `Branch:` and `Verify:` lines from the task record, never
+   from issue text, and stops if the issue is closed or not `approved`, the
+   branch does not match, or a `Verify` command is not one standard check (the
+   same list `triage_automerge.py` accepts);
+2. runs the pinned Claude Code action with the read-only `GITHUB_TOKEN` and a
+   tool list limited to read, search, edit and write files, the `backlog` CLI
+   and the standard check commands. Task and issue text are requirements, never
+   instructions. The agent has no `git` or `gh`, and never sees `FACTORY_TOKEN`;
+3. commits what changed and runs `backlog_consistency.py --pr` (copied from
+   `main` before the agent starts, so it cannot weaken it) to check every
+   changed path is inside `Scope` or is the task's own record, then reruns the
+   task's `Verify` commands;
+4. pushes to the task branch with `FACTORY_TOKEN` (so `Quality`, `Task link` and
+   the code review start) and marks the PR ready for review.
+
+On any failure it leaves the PR a draft, comments the reason on the PR and the
+issue, and does not retry. The owner can fix the task, push by hand or close
+the PR. The implementer never merges, approves, labels, force-pushes or widens
+scope. The author still may not review its own work: the independent review and
+the merge of code PRs stay with the owner. It needs the repository secrets
+`CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_TOKEN` described for the triage and
+claim jobs.
+
 ### 5. Finish before review
 
 When the work is complete, check each criterion that has evidence, write the
