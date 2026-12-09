@@ -1,11 +1,11 @@
 ---
 id: TASK-140
 title: Issue 189 - Show which files make the claim job Backlog-only check fail
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05T11:47:00Z'
-updated_date: '2026-12-09T17:40:00Z'
+updated_date: '2026-12-09T17:41:00Z'
 labels:
   - task
 dependencies: []
@@ -25,8 +25,14 @@ The Factory claim run for TASK-139 failed with "The claim must change only files
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The claim job prints git status before its Backlog-only check
-- [ ] #2 The failure message separates no change from files outside backlog/ and lists the paths outside backlog/
-- [ ] #3 The claim workflow test guards the diagnostics
-- [ ] #4 docs/issue-backlog-governance.md mentions the diagnostics in the claim job section
+- [x] #1 The claim job prints git status before its Backlog-only check
+- [x] #2 The failure message separates no change from files outside backlog/ and lists the paths outside backlog/
+- [x] #3 The claim workflow test guards the diagnostics
+- [x] #4 docs/issue-backlog-governance.md mentions the diagnostics in the claim job section
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The claim job now prints git status before its Backlog-only check, reads paths with git status -z, and fails with separate messages for no change and for files outside backlog/ (listing those paths). The unexpected file in run 47515375602 was the task file itself: git quotes paths with spaces, so the quoted name failed the ^backlog/ match; -z fixes it. tests/test_factory_claim_workflow.py guards the diagnostics and docs/issue-backlog-governance.md describes them. Evidence: scripts/quality.py and scripts/run_required_unittests.py pass, actionlint is clean.
+<!-- SECTION:FINAL_SUMMARY:END -->

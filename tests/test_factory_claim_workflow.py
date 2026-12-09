@@ -50,7 +50,7 @@ class FactoryClaimWorkflowTests(unittest.TestCase):
         self.assertNotIn('push -f', WORKFLOW)
 
     def test_commit_is_backlog_only_and_pr_is_a_draft_that_refs_the_issue(self):
-        self.assertIn("grep -qv '^backlog/'", WORKFLOW)
+        self.assertIn("grep -v '^backlog/'", WORKFLOW)
         self.assertIn('git add -- backlog', WORKFLOW)
         self.assertIn('backlog task edit "$TASK" -s "In Progress" -a "$ASSIGNEE"', WORKFLOW)
         self.assertIn('--draft', WORKFLOW)
@@ -58,6 +58,17 @@ class FactoryClaimWorkflowTests(unittest.TestCase):
         self.assertIn('Refs #$ISSUE', WORKFLOW)
         self.assertIn('Verify: $VERIFY', WORKFLOW)
         self.assertNotIn('Closes #', WORKFLOW)
+
+    def test_guard_failure_names_the_offending_paths(self):
+        guard = WORKFLOW.split('backlog task edit', 1)[1].split('git config user.name', 1)[0]
+        self.assertIn('::group::Working tree after the claim edit', guard)
+        self.assertLess(guard.index('::group::'), guard.index('CHANGED=$('))
+        # -z so paths with spaces are not quoted, which would defeat the ^backlog/ match.
+        self.assertIn("git status --porcelain -z", guard.split('CHANGED=$(', 1)[1].split('\n', 1)[0])
+        self.assertIn('The claim changed nothing', guard)
+        self.assertIn('The claim changed files outside backlog/: $OUTSIDE', guard)
+        self.assertIn('|| true', guard.split('OUTSIDE=$(', 1)[1].split('\n', 1)[0])
+        self.assertNotIn('The claim must change only files under backlog/.', WORKFLOW)
 
 
 if __name__ == '__main__':

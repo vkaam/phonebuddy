@@ -114,9 +114,18 @@ jobs:
           git checkout -b "$BRANCH" origin/main
           npm install --global backlog.md@1.55.3
           backlog task edit "$TASK" -s "In Progress" -a "$ASSIGNEE"
-          CHANGED=$(git status --porcelain --untracked-files=all -- . ':!artifacts' | cut -c4-)
-          if [ -z "$CHANGED" ] || printf '%s\n' "$CHANGED" | grep -qv '^backlog/'; then
-            echo "::error::The claim must change only files under backlog/."
+          echo "::group::Working tree after the claim edit"
+          git status --porcelain --untracked-files=all -- . ':!artifacts'
+          echo "::endgroup::"
+          # -z avoids git quoting paths with spaces (task file names have them), which would defeat the ^backlog/ match.
+          CHANGED=$(git status --porcelain -z --untracked-files=all -- . ':!artifacts' | tr '\0' '\n' | cut -c4-)
+          if [ -z "$CHANGED" ]; then
+            echo "::error::The claim changed nothing, so the task was not set In Progress."
+            exit 1
+          fi
+          OUTSIDE=$(printf '%s\n' "$CHANGED" | grep -v '^backlog/' | head -n 20 | paste -sd ' ' - || true)
+          if [ -n "$OUTSIDE" ]; then
+            echo "::error::The claim changed files outside backlog/: $OUTSIDE"
             exit 1
           fi
           git config user.name "github-actions[bot]"
