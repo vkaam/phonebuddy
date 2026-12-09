@@ -132,8 +132,11 @@ at a time per task. It then:
 3. runs the claim check above. If it does not pass, it comments the reasons on
    the issue and makes no branch, push or PR;
 4. otherwise creates the branch from the latest `origin/main`, sets the task In
-   Progress and assigned with the Backlog CLI, commits only files under
-   `backlog/`, pushes, and opens a draft PR titled `[TASK-n] ...` whose body has
+   Progress and assigned with the Backlog CLI, checks that only files under
+   `backlog/` changed (the log shows the working tree first; the failure says
+   either that nothing changed or names the paths outside `backlog/`, read with
+   `git status -z` so file names with spaces are not quoted), commits them,
+   pushes, and opens a draft PR titled `[TASK-n] ...` whose body has
    `Refs #N` and the task's `Verify` line.
 
 It needs a repository secret `FACTORY_TOKEN`, a token the owner creates with
