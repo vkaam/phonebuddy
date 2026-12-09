@@ -1,9 +1,11 @@
 ---
 id: TASK-147
 title: Issue 202 - Add the factory dispatch decision script
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-09T19:11:00Z'
+updated_date: '2026-12-09T19:16:00Z'
 labels: []
 dependencies: []
 ordinal: 122000
