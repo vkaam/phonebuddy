@@ -4,7 +4,7 @@ title: Issue 196 - Auto-merge or comment on triage PRs in Factory triage
 status: To Do
 assignee: []
 created_date: '2026-12-09T17:33:00Z'
-updated_date: '2026-12-09T17:33:00Z'
+updated_date: '2026-12-09T19:03:00Z'
 labels: []
 dependencies:
   - TASK-145
@@ -31,3 +31,9 @@ After opening the triage PR, Factory triage should decide from the drafted tasks
 - [ ] #5 docs/issue-backlog-governance.md describes the rule and the "Drafted tasks are a proposal until the owner merges" statement is updated to match
 - [ ] #6 tests/test_factory_triage_workflow.py guards the new workflow behavior
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Superseded by TASK-144 (PR #197), which delivered this work. Archived unclaimed as a duplicate.
+<!-- SECTION:NOTES:END -->
