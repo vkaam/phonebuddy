@@ -7,6 +7,11 @@ type=transport
 protocol=wss
 bind=0.0.0.0
 
+[transport-controlled-peer]
+type=transport
+protocol=udp
+bind=127.0.0.1:5060
+
 [phonebuddy-test-auth]
 type=auth
 auth_type=userpass
@@ -37,3 +42,16 @@ type=aor
 max_contacts=1
 remove_existing=yes
 remove_unavailable=yes
+
+[controlled-peer]
+type=endpoint
+transport=transport-controlled-peer
+context=controlled-peer-inbound
+disallow=all
+allow=ulaw
+aors=controlled-peer
+direct_media=no
+
+[controlled-peer]
+type=aor
+contact=sip:127.0.0.1:5066

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T19:05:00Z'
+updated_date: '2026-12-09T19:37:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -29,6 +29,12 @@ references:
   - tests/test_gateway_bootstrap.py
   - scripts/gateway_image.py
   - tests/test_gateway_image.py
+  - tests/gateway_call.mjs
+  - tests/gateway_sip_peer.py
+  - tests/test_gateway_sip_peer.py
+  - infra/gateway/asterisk/pjsip.conf.template
+  - infra/gateway/asterisk/extensions.conf
+  - infra/gateway/asterisk/modules.conf
 modified_files:
   - infra/gateway/asterisk/rtp.conf
   - infra/gateway/coturn/turnserver.conf.template
@@ -48,6 +54,12 @@ modified_files:
   - tests/test_gateway_bootstrap.py
   - scripts/gateway_image.py
   - tests/test_gateway_image.py
+  - tests/gateway_call.mjs
+  - tests/gateway_sip_peer.py
+  - tests/test_gateway_sip_peer.py
+  - infra/gateway/asterisk/pjsip.conf.template
+  - infra/gateway/asterisk/extensions.conf
+  - infra/gateway/asterisk/modules.conf
 priority: high
 type: task
 ordinal: 98000
@@ -99,4 +111,6 @@ Owner approved the image and HTTP-01 renewal design on 2026-12-09; Azure VM Imag
 Owner approved HTTP-01 on 2026-12-09. Microsoft.VirtualMachineImages and Microsoft.Compute providers are Registered; France Central reports four total and four B-series vCPUs available. Implemented distinct Asterisk RTP and TURN relay ranges, permitted TCP 80 in the opt-in media template, and updated the infrastructure policy tests. Full local baseline and Bicep checks passed. Gateway image, runtime bootstrap, certificate issuance and live verification remain outstanding.
 
 Created Azure gallery pbdevgatewayync4gkw5lgvn6, image definition phonebuddy-gateway, and least-privilege image-builder identity via image-foundation.bicep; preview showed only those five resources. Added source-bound image template, package installation, first-boot credential/configuration and Certbot deploy hook. Pinned package installation and certificate/key mismatch behavior passed in disposable Ubuntu containers; focused tests, Bicep baseline and full local baseline passed. No image has yet been built or deployed; live acceptance remains outstanding.
+
+First Azure image build failed before VM creation because Microsoft.ContainerInstance was unregistered; registered that provider. Local integration showed chan_sip claimed the SIP WebSocket protocol, so disabled it. With PJSIP WebSocket running, an Asterisk call to the loopback SIP peer completed and echoed 401 RTP packets. Added the browser relay-only call harness and controlled peer; focused, Bicep and full local baseline checks pass. Live Azure image and call are still pending.
 <!-- SECTION:NOTES:END -->

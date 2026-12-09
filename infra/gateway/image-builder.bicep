@@ -61,6 +61,7 @@ resource imageTemplate 'Microsoft.VirtualMachineImages/imageTemplates@2022-07-01
           'echo ${base64(loadTextContent('./asterisk/http.conf.template'))} | base64 -d > /opt/phonebuddy/source/asterisk/http.conf.template'
           'echo ${base64(loadTextContent('./asterisk/pjsip.conf.template'))} | base64 -d > /opt/phonebuddy/source/asterisk/pjsip.conf.template'
           'echo ${base64(loadTextContent('./asterisk/extensions.conf'))} | base64 -d > /opt/phonebuddy/source/asterisk/extensions.conf'
+          'echo ${base64(loadTextContent('./asterisk/modules.conf'))} | base64 -d > /opt/phonebuddy/source/asterisk/modules.conf'
           'echo ${base64(loadTextContent('./asterisk/rtp.conf'))} | base64 -d > /opt/phonebuddy/source/asterisk/rtp.conf'
           'echo ${base64(loadTextContent('./coturn/turnserver.conf.template'))} | base64 -d > /opt/phonebuddy/source/coturn/turnserver.conf.template'
           'export ASTERISK_VERSION=$(echo ${base64(asteriskVersion)} | base64 -d) COTURN_VERSION=$(echo ${base64(coturnVersion)} | base64 -d) CERTBOT_VERSION=$(echo ${base64(certbotVersion)} | base64 -d) OPENSSL_VERSION=$(echo ${base64(opensslVersion)} | base64 -d); bash /tmp/phonebuddy-build-image.sh'

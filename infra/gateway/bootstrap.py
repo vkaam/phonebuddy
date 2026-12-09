@@ -64,7 +64,7 @@ def main():
                    env=environment, check=True)
     for name in ('http.conf', 'pjsip.conf'):
         install_file(RUNTIME / name, Path('/etc/asterisk') / name, 'root', 'asterisk', 0o640)
-    for name in ('extensions.conf', 'rtp.conf'):
+    for name in ('extensions.conf', 'rtp.conf', 'modules.conf'):
         install_file(SOURCE / 'asterisk' / name, Path('/etc/asterisk') / name,
                      'root', 'asterisk', 0o640)
     install_file(RUNTIME / 'turnserver.conf', '/etc/turnserver.conf',

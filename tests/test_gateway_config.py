@@ -40,6 +40,15 @@ class GatewayRuntimeValidationTests(unittest.TestCase):
 
 
 class GatewayConfigRenderingTests(unittest.TestCase):
+    def test_controlled_sip_peer_is_loopback_only(self):
+        root = Path(__file__).resolve().parents[1] / 'infra/gateway/asterisk'
+        pjsip = (root / 'pjsip.conf.template').read_text(encoding='utf-8')
+        dialplan = (root / 'extensions.conf').read_text(encoding='utf-8')
+        self.assertIn('bind=127.0.0.1:5060', pjsip)
+        self.assertIn('contact=sip:127.0.0.1:5066', pjsip)
+        self.assertIn('Dial(PJSIP/controlled-peer,30)', dialplan)
+        self.assertIn('noload => chan_sip.so', (root / 'modules.conf').read_text(encoding='utf-8'))
+
     def test_gateway_and_turn_media_ports_do_not_overlap(self):
         root = Path(__file__).resolve().parents[1] / 'infra/gateway'
         def settings(path):

@@ -53,8 +53,9 @@ submitter rejects a dirty checkout or mutable versions. Invoke the resulting
 `aib-phonebuddy-gateway` template's `Run` action, retain its run output and
 the exact gallery version, and inspect image build logs before deploying it.
 
-The Asterisk templates expose one test-only WebRTC endpoint and an Echo
-extension (`700`); no Fonzer account is needed. The coturn template uses
+The Asterisk templates expose one test-only WebRTC endpoint, an Echo extension
+(`700`) and a controlled SIP peer route (`701`) bound to loopback; no Fonzer
+account is needed. The coturn template uses
 time-limited shared-secret authentication, quota limits, the fixed media range,
 TLS 1.2 or newer, and peer-address restrictions. At first boot the gateway
 generates a test password and TURN shared secret in a root-only state file. VM
@@ -73,15 +74,18 @@ upstream releases.
 
 ## Controlled call and forced TURN
 
-The live acceptance path is a browser using the temporary `phonebuddy-test`
-credential to register over WSS and call extension 700. Use an isolated browser
-with a synthetic media device; configure its ICE policy to `relay` and point it
-only at this deployment's TURN/TLS endpoint. Capture browser and gateway stats
-showing both sent and received audio bytes, a successful TURN candidate pair,
-the certificate hostname, and the gateway's private management boundary.
-Repeat from a restricted network and retain source SHA, image version, run log,
-and redacted test result. A passing unit test or successful Bicep deployment is
-not a substitute for this call. This live call has not yet been run.
+Run `tests/gateway_sip_peer.py` temporarily on the VM; it listens only on
+loopback and exits after one call. `tests/gateway_call.mjs` uses a browser with
+synthetic audio, registers the test endpoint over WSS, calls extension 701 and
+forces relay-only ICE over TURN/TLS. It checks sent and received RTP, the relay
+candidate and non-silent received audio. Install pinned test-only dependencies
+outside the repository with `npm install --prefix /tmp/phonebuddy-gateway-test
+playwright@1.65.1 sip.js@0.21.2`; set `PHONEBUDDY_TEST_MODULES` to its
+`node_modules` directory. Supply the FQDN and short-lived test credentials as
+JSON over stdin, never through command arguments or retained artifacts. Capture
+the certificate hostname, management boundary, source SHA, image version and
+redacted test result. A passing unit test or Bicep deployment is not a
+substitute for this call. This live call has not yet been run.
 
 ## Update, drain and rollback
 
