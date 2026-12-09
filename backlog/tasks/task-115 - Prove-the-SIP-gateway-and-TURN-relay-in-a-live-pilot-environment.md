@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T18:04:00Z'
+updated_date: '2026-12-09T19:05:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -18,6 +18,17 @@ references:
   - tests/test_gateway_config.py
   - scripts/check_bicep.py
   - tests/test_bicep_preflight.py
+  - infra/gateway/build-image.sh
+  - infra/gateway/image-builder.bicep
+  - infra/gateway/image-foundation.bicep
+  - infra/gateway/deploy-certificate.sh
+  - infra/gateway/bootstrap.py
+  - infra/gateway/phonebuddy-bootstrap.service
+  - infra/gateway/asterisk-phonebuddy.conf
+  - infra/gateway/coturn-phonebuddy.conf
+  - tests/test_gateway_bootstrap.py
+  - scripts/gateway_image.py
+  - tests/test_gateway_image.py
 modified_files:
   - infra/gateway/asterisk/rtp.conf
   - infra/gateway/coturn/turnserver.conf.template
@@ -26,6 +37,17 @@ modified_files:
   - infra/media.bicep
   - scripts/check_bicep.py
   - tests/test_bicep_preflight.py
+  - infra/gateway/build-image.sh
+  - infra/gateway/image-builder.bicep
+  - infra/gateway/image-foundation.bicep
+  - infra/gateway/deploy-certificate.sh
+  - infra/gateway/bootstrap.py
+  - infra/gateway/phonebuddy-bootstrap.service
+  - infra/gateway/asterisk-phonebuddy.conf
+  - infra/gateway/coturn-phonebuddy.conf
+  - tests/test_gateway_bootstrap.py
+  - scripts/gateway_image.py
+  - tests/test_gateway_image.py
 priority: high
 type: task
 ordinal: 98000
@@ -75,4 +97,6 @@ Enabled Microsoft.VirtualMachineImages provider registration for the authorized 
 Owner approved the image and HTTP-01 renewal design on 2026-12-09; Azure VM Image Builder provider registration reached Registered.
 
 Owner approved HTTP-01 on 2026-12-09. Microsoft.VirtualMachineImages and Microsoft.Compute providers are Registered; France Central reports four total and four B-series vCPUs available. Implemented distinct Asterisk RTP and TURN relay ranges, permitted TCP 80 in the opt-in media template, and updated the infrastructure policy tests. Full local baseline and Bicep checks passed. Gateway image, runtime bootstrap, certificate issuance and live verification remain outstanding.
+
+Created Azure gallery pbdevgatewayync4gkw5lgvn6, image definition phonebuddy-gateway, and least-privilege image-builder identity via image-foundation.bicep; preview showed only those five resources. Added source-bound image template, package installation, first-boot credential/configuration and Certbot deploy hook. Pinned package installation and certificate/key mismatch behavior passed in disposable Ubuntu containers; focused tests, Bicep baseline and full local baseline passed. No image has yet been built or deployed; live acceptance remains outstanding.
 <!-- SECTION:NOTES:END -->

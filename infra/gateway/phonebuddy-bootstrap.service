@@ -1,0 +1,17 @@
+[Unit]
+Description=Prepare PhoneBuddy gateway credentials and certificate
+Wants=network-online.target
+After=network-online.target cloud-final.service
+Before=asterisk.service coturn.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/phonebuddy/source/bootstrap.py
+ExecStartPost=/usr/bin/systemctl start --no-block asterisk.service coturn.service
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

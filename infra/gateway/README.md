@@ -26,38 +26,43 @@ gallery image. Bastion is a billable service and the VM is always on. Review
 current prices, quota and the deployment preview before enabling media capacity.
 
 Use the generated Azure DNS label as `gatewayFqdn` unless a custom name is
-configured. Issue a certificate whose SAN includes that name. The certificate
-and private key are runtime
-inputs and must be mounted at `/run/phonebuddy/certificates/`; they are never
-template parameters or repository files.
+configured. At first boot the gateway obtains a Let's Encrypt certificate by
+HTTP-01 validation; Certbot renews it and a deploy hook makes the certificate
+and key available to services under `/run/phonebuddy/certificates/`. Private
+keys never appear in template parameters or repository files.
 
 ## Versioned image and runtime configuration
 
-Provide `galleryImageVersionId` as the resource ID of a specific Azure Compute
-Gallery image version, never an image alias or `latest`, and set `releaseVersion`
-to the corresponding reviewed source revision. The image must contain the
-supported Asterisk and coturn releases, required modules, the versioned
-configuration in this directory, and the runtime renderer. Record image build
-provenance and verify the produced image before deploying it. No provider
-credentials or long-lived credentials belong in the image.
+`image-foundation.bicep` creates the Compute Gallery, image definition and a
+restricted image-builder identity. `image-builder.bicep` embeds gateway source
+from the checkout and accepts an exact Ubuntu marketplace version, exact package
+versions, output gallery version and source revision. Build from a clean checkout
+at that revision, retain the Azure build run and gallery image version, and
+verify the image before deploying it. All installed package versions are recorded
+in `/opt/phonebuddy/package-versions.txt`. The media template takes the gallery
+name, image definition and exact version; set `releaseVersion` to the source
+revision. No credentials belong in the image.
+
+After deploying the image foundation, obtain its `builderIdentityId` and
+`galleryImageId` outputs. On a clean checkout, submit the image template with
+`scripts/gateway_image.py`; run `--help` for all required identifiers and pinned
+versions. For the initial pilot, the reviewed versions are Ubuntu marketplace
+`24.04.202612030`, Asterisk `1:20.6.0~dfsg+~cs6.13.40431414-2build5`, coturn
+`4.6.1-1build4`, Certbot `2.9.0-1`, and OpenSSL `3.0.13-0ubuntu3.18`. The
+submitter rejects a dirty checkout or mutable versions. Invoke the resulting
+`aib-phonebuddy-gateway` template's `Run` action, retain its run output and
+the exact gallery version, and inspect image build logs before deploying it.
 
 The Asterisk templates expose one test-only WebRTC endpoint and an Echo
 extension (`700`); no Fonzer account is needed. The coturn template uses
 time-limited shared-secret authentication, quota limits, the fixed media range,
-TLS 1.2 or newer, and peer-address restrictions. The test password and TURN
-shared secret are required at runtime through protected environment values.
-Render configurations with:
-
-```sh
-python3 -B infra/gateway/render_config.py --output-dir /run/phonebuddy/runtime
-```
-
-Run that command as the gateway service account with `GATEWAY_PRIVATE_IP`,
-`GATEWAY_PUBLIC_IP`, `GATEWAY_FQDN`, `WEBRTC_TEST_PASSWORD`, and
-`TURN_SHARED_SECRET` supplied by the approved secret/configuration service.
-The renderer writes owner-only files and does not print the values. Never place
-these values in Bicep parameters, command-line arguments, CI artifacts or source
-control. Production provider credentials are not part of this controlled test.
+TLS 1.2 or newer, and peer-address restrictions. At first boot the gateway
+generates a test password and TURN shared secret in a root-only state file. VM
+custom data supplies the public deployment identity; credentials are not passed
+there. Bootstrap renders configuration without printing secrets and starts the
+services only after certificate issuance. Never place credentials in Bicep
+parameters, command-line arguments, CI artifacts or source control. Production
+provider credentials are not part of this test.
 
 Before accepting a release, validate the rendered Asterisk configuration with
 `asterisk -C <rendered-config-dir> -rx 'core show settings'`, check that the WSS

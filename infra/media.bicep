@@ -363,6 +363,12 @@ resource gatewayNic 'Microsoft.Network/networkInterfaces@2024-05-01' = if (deplo
   dependsOn: [mediaNetwork]
 }
 
+var gatewayIdentity = deployMedia ? base64(string({
+  GATEWAY_PRIVATE_IP: privateGatewayAddress
+  GATEWAY_PUBLIC_IP: gatewayPublicIp.properties.ipAddress
+  GATEWAY_FQDN: gatewayFqdn
+})) : ''
+
 resource gateway 'Microsoft.Compute/virtualMachines@2024-03-01' = if (deployMedia) {
   name: gatewayName
   location: location
@@ -376,6 +382,9 @@ resource gateway 'Microsoft.Compute/virtualMachines@2024-03-01' = if (deployMedi
     osProfile: {
       computerName: gatewayName
       adminUsername: 'pbadmin'
+      // Only public deployment identity is passed here. The VM creates its
+      // controlled-test credentials locally after boot.
+      customData: base64('#cloud-config\nwrite_files:\n  - path: /etc/phonebuddy/identity.json\n    owner: root:root\n    permissions: "0600"\n    encoding: b64\n    content: ${gatewayIdentity}\n')
       linuxConfiguration: {
         disablePasswordAuthentication: true
         provisionVMAgent: true

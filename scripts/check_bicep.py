@@ -676,6 +676,12 @@ def validate_media(template):
         raise ValueError('Gateway NIC must have fixed private and public addresses')
 
     vm = by_type['Microsoft.Compute/virtualMachines'].get('properties', {})
+    cloud_init = vm.get('osProfile', {}).get('customData', '')
+    if not all(value in cloud_init for value in (
+            'identity.json', 'GATEWAY_PRIVATE_IP', 'GATEWAY_PUBLIC_IP', 'GATEWAY_FQDN')):
+        raise ValueError('Gateway bootstrap must receive the public deployment identity')
+    if any(secret in cloud_init for secret in ('WEBRTC_TEST_PASSWORD', 'TURN_SHARED_SECRET')):
+        raise ValueError('Gateway bootstrap must not place credentials in VM custom data')
     image_id = vm.get('storageProfile', {}).get('imageReference', {}).get('id', '')
     if ('Microsoft.Compute/galleries/images/versions' not in image_id
             or "parameters('gatewayImageVersion')" not in image_id

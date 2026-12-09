@@ -539,7 +539,8 @@ def media_template():
                 'storageProfile': {'imageReference': {
                     'id': "[resourceId(parameters('imageGalleryResourceGroup'), 'Microsoft.Compute/galleries/images/versions', parameters('imageGalleryName'), parameters('gatewayImageName'), parameters('gatewayImageVersion'))]",
                 }},
-                'osProfile': {'linuxConfiguration': {'disablePasswordAuthentication': True}},
+                'osProfile': {'linuxConfiguration': {'disablePasswordAuthentication': True},
+                              'customData': 'identity.json GATEWAY_PRIVATE_IP GATEWAY_PUBLIC_IP GATEWAY_FQDN'},
                 'securityProfile': {'securityType': 'TrustedLaunch', 'uefiSettings': {
                     'secureBootEnabled': True, 'vTpmEnabled': True,
                 }},
@@ -552,6 +553,12 @@ def media_template():
 class MediaTemplateSecurityTests(unittest.TestCase):
     def test_complete_opt_in_media_template_passes(self):
         validate_media(media_template())
+
+    def test_gateway_custom_data_cannot_contain_credentials(self):
+        template = media_template()
+        template['resources'][5]['properties']['osProfile']['customData'] += ' TURN_SHARED_SECRET'
+        with self.assertRaisesRegex(ValueError, 'must not place credentials'):
+            validate_media(template)
 
     def test_media_deployment_must_remain_opt_in(self):
         template = media_template()
