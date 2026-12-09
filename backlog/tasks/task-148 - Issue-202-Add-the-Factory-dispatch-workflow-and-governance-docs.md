@@ -1,10 +1,11 @@
 ---
 id: TASK-148
 title: Issue 202 - Add the Factory dispatch workflow and governance docs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-09T19:11:00Z'
-updated_date: '2026-12-09T19:11:00Z'
+updated_date: '2026-12-09T21:05:00Z'
 labels: []
 dependencies:
   - TASK-147
