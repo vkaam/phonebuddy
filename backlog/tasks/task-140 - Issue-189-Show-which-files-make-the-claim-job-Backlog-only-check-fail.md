@@ -1,9 +1,11 @@
 ---
 id: TASK-140
 title: Issue 189 - Show which files make the claim job Backlog-only check fail
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-05T11:47:00Z'
+updated_date: '2026-12-09T17:40:00Z'
 labels:
   - task
 dependencies: []
