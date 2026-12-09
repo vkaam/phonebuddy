@@ -1,0 +1,72 @@
+name: Factory dispatch
+
+# Claims the next eligible task automatically, one at a time. It runs
+# scripts/factory_dispatch.py from main, which decides which task to claim (or
+# why none), and dispatches Factory claim for at most one task. Everything it
+# needs to decide is in that script; this workflow never merges, approves,
+# labels or edits files. See docs/issue-backlog-governance.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backlog/tasks/**
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Dispatch the next task
+    if: github.repository == 'vkaam/phonebuddy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Dispatching Factory claim needs the owner's token: it only runs when the
+      # repository owner starts it, and a GITHUB_TOKEN dispatch would not start
+      # the Quality and Task link checks on the PR it opens. The token needs
+      # contents and pull requests read and actions write on this repository.
+      GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      # The kill switch: the repository variable must be exactly "true".
+      FACTORY_AUTOPILOT: ${{ vars.FACTORY_AUTOPILOT }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_TOKEN }}
+      - name: Pick and dispatch one task
+        run: |
+          set -euo pipefail
+          if [ "$FACTORY_AUTOPILOT" != "true" ]; then
+            echo "FACTORY_AUTOPILOT is not true; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
+            exit 1
+          fi
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git checkout --detach origin/main
+
+          python3 -B scripts/factory_dispatch.py > decision.json
+          cat decision.json
+          TASK=$(python3 -B -c 'import json; print(json.load(open("decision.json"))["task"] or "")')
+          REASON=$(python3 -B -c 'import json; print(json.load(open("decision.json"))["reason"])')
+          if [ -z "$TASK" ]; then
+            echo "No task dispatched: $REASON" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! printf '%s' "$TASK" | grep -Eq '^TASK-[1-9][0-9]*$'; then
+            echo "::error::The decision named an unusable task."
+            exit 1
+          fi
+          gh workflow run factory-claim.yml --repo "$GITHUB_REPOSITORY" --ref main -f task="$TASK"
+          echo "Dispatched Factory claim for $TASK." | tee -a "$GITHUB_STEP_SUMMARY"

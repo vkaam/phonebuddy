@@ -164,6 +164,38 @@ the check and the draft PR can still collide. Its task-level lock is only the
 per-task concurrency group. The job does not choose tasks, implement them, mark
 PRs ready, review, merge or change labels.
 
+#### Dispatch job
+
+The `Factory dispatch` workflow claims the next eligible task so nothing has to
+be dispatched by hand. It runs on a push to `main` that changes `backlog/tasks/`,
+hourly as a catch-up, and on manual dispatch, always on `main`. It runs
+`scripts/factory_dispatch.py` from `main`, which names one task or says why none,
+and then dispatches `Factory claim` for that task with `FACTORY_TOKEN`. The
+script returns no task when:
+
+- the repository variable `FACTORY_AUTOPILOT` is not exactly `true`. This is the
+  kill switch and it is off by default; set it to `true` to turn the dispatcher
+  on and delete it or set it to anything else to turn it off. It also gates
+  `Factory implement`;
+- any open PR is titled `[TASK-n] ...` (single-flight, so no lease service is
+  needed), or the open-PR list is too long to prove none is;
+- no `To Do` task passes the claim check (`backlog_consistency.py --task
+  --branch`). Candidates are ordered by Backlog ordinal, then id, and at most 20
+  are checked;
+- a candidate's recorded branch already exists on the remote. That task is
+  skipped and never retried, so a failed task cannot loop.
+
+It dispatches at most one task per run and fails closed when it cannot read its
+evidence. It never merges, approves, labels, pushes or edits files. It needs the
+`FACTORY_TOKEN` secret to also have actions write access on this repository.
+
+When a claimed task fails, the task's branch exists, so the dispatcher skips it
+and moves on only after its PR is closed or merged. The owner then either fixes
+the task record or finishes the work by hand on its branch, or closes the PR and
+deletes the branch so the task is eligible again, or sets `FACTORY_AUTOPILOT` to
+something other than `true` to stop all dispatching while investigating. The
+`report` job's comment on the PR and issue says why it failed.
+
 ### 4. Implement
 
 Stay within `Scope`. If you need more paths, ask the owner, then record the
