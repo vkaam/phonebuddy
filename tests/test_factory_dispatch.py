@@ -96,5 +96,49 @@ class FactoryDispatchTests(unittest.TestCase):
                 d.live_open_pr_titles("o/r")
 
 
+WORKFLOW = (ROOT / ".github/workflows/factory-dispatch.yml").read_text()
+DOCS = (ROOT / "docs/issue-backlog-governance.md").read_text()
+
+
+class FactoryDispatchWorkflowTests(unittest.TestCase):
+    def test_triggers_are_task_pushes_hourly_schedule_and_manual(self):
+        self.assertIn("branches: [main]", WORKFLOW)
+        self.assertIn("- backlog/tasks/**", WORKFLOW)
+        self.assertIn("schedule:\n    - cron:", WORKFLOW)
+        self.assertIn("workflow_dispatch:", WORKFLOW)
+        for trigger in ("pull_request:", "pull_request_target:", "issues:", "issue_comment:"):
+            self.assertNotIn(trigger, WORKFLOW)
+        self.assertIn("github.ref == 'refs/heads/main'", WORKFLOW)
+
+    def test_runs_the_script_with_the_owner_token_and_kill_switch(self):
+        self.assertIn("scripts/factory_dispatch.py", WORKFLOW)
+        self.assertIn("GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}", WORKFLOW)
+        self.assertIn("FACTORY_AUTOPILOT: ${{ vars.FACTORY_AUTOPILOT }}", WORKFLOW)
+        self.assertIn('permissions:\n  contents: read', WORKFLOW)
+        self.assertNotIn("secrets.GITHUB_TOKEN", WORKFLOW)
+        self.assertNotIn("github.token", WORKFLOW)
+
+    def test_dispatches_factory_claim_for_at_most_one_task(self):
+        self.assertEqual(WORKFLOW.count("gh workflow run"), 1)
+        self.assertIn("gh workflow run factory-claim.yml", WORKFLOW)
+        self.assertIn("group: factory-dispatch", WORKFLOW)
+        self.assertIn("cancel-in-progress: false", WORKFLOW)
+        self.assertIn("grep -Eq '^TASK-[1-9][0-9]*$'", WORKFLOW)
+        self.assertNotIn("${{ inputs.", WORKFLOW)
+        self.assertNotIn("github.event", WORKFLOW)
+
+    def test_never_merges_approves_labels_or_edits(self):
+        for forbidden in ("gh pr merge", "gh pr review", "gh pr ready", "gh pr edit", "gh pr create",
+                          "gh issue edit", "gh label", "--add-label", "--approve", "--auto", "--admin",
+                          "git push", "git commit", "--force", "push -f", "approved"):
+            self.assertNotIn(forbidden, WORKFLOW)
+
+    def test_docs_describe_the_dispatcher_switch_and_failure_handling(self):
+        self.assertIn("#### Dispatch job", DOCS)
+        self.assertIn("Factory dispatch", DOCS)
+        self.assertIn("FACTORY_AUTOPILOT", DOCS)
+        self.assertIn("claimed task fails", DOCS)
+
+
 if __name__ == "__main__":
     unittest.main()
