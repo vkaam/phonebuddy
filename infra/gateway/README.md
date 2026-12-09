@@ -93,13 +93,16 @@ substitute for this call. This live call has not yet been run.
 
 ## Update, drain and rollback
 
-Do not replace the VM image while calls are active. The gateway operator must
-first remove the instance from new-call routing, verify that new registrations
-and dialogs are not being admitted, wait for active channels to end, and retain
-the call count and release identity as evidence. If active calls do not drain
-within the reviewed maintenance window, stop the update and escalate; do not
-force termination to meet a schedule. The pilot has one VM, so maintenance
-interrupts new calls and does not provide transparent failover for active calls.
+Do not replace the VM image while calls are active. On the gateway run
+`python3 -B /opt/phonebuddy/source/gateway_drain.py drain --timeout 300`.
+It closes admission in the dialplan before counting channels. Exit 2 means calls
+remain active: keep admission closed, stop the update and escalate rather than
+forcing termination. Exit 0 confirms no channels remain. Registrations may
+continue, but new controlled calls are rejected while draining. Retain the
+result and release identity as evidence. After a successful update and checks,
+run `python3 -B /opt/phonebuddy/source/gateway_drain.py resume` to reopen
+admission. The pilot has one VM, so maintenance interrupts new calls and does
+not provide transparent failover for active calls.
 
 Deploy a new immutable image version only after the configuration and controlled
 call checks pass. Keep the previous image version and deployment parameters.

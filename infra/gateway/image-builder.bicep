@@ -56,6 +56,7 @@ resource imageTemplate 'Microsoft.VirtualMachineImages/imageTemplates@2022-07-01
           'echo ${base64(loadTextContent('./build-image.sh'))} | base64 -d > /tmp/phonebuddy-build-image.sh'
           'echo ${base64(loadTextContent('./deploy-certificate.sh'))} | base64 -d > /opt/phonebuddy/source/deploy-certificate.sh'
           'echo ${base64(loadTextContent('./bootstrap.py'))} | base64 -d > /opt/phonebuddy/source/bootstrap.py'
+          'echo ${base64(loadTextContent('../../scripts/gateway_drain.py'))} | base64 -d > /opt/phonebuddy/source/gateway_drain.py'
           'echo ${base64(loadTextContent('./phonebuddy-bootstrap.service'))} | base64 -d > /opt/phonebuddy/source/phonebuddy-bootstrap.service'
           'echo ${base64(loadTextContent('./asterisk-phonebuddy.conf'))} | base64 -d > /opt/phonebuddy/source/asterisk-phonebuddy.conf'
           'echo ${base64(loadTextContent('./coturn-phonebuddy.conf'))} | base64 -d > /opt/phonebuddy/source/coturn-phonebuddy.conf'

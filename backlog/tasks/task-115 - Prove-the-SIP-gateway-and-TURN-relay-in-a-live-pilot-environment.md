@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T20:07:00Z'
+updated_date: '2026-12-09T20:13:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -38,6 +38,8 @@ references:
   - tests/gateway_prepare_peer.py
   - tests/gateway_live_check.py
   - tests/test_gateway_live_check.py
+  - scripts/gateway_drain.py
+  - tests/test_gateway_drain.py
 modified_files:
   - infra/gateway/asterisk/rtp.conf
   - infra/gateway/coturn/turnserver.conf.template
@@ -66,6 +68,8 @@ modified_files:
   - tests/gateway_prepare_peer.py
   - tests/gateway_live_check.py
   - tests/test_gateway_live_check.py
+  - scripts/gateway_drain.py
+  - tests/test_gateway_drain.py
 priority: high
 type: task
 ordinal: 98000
@@ -127,4 +131,6 @@ Azure image build operation 7f51c68f-bba0-4747-a627-1221add5e006 failed at VM pr
 Owner authorized the easier region on 2026-12-09 after being informed that France Central has no compatible capacity; Belgium Central has suitable x64 VM quota and the pinned Ubuntu image. Proceed with Belgium resources in the existing dev resource group, preserving the existing France public IP until separately addressed.
 
 Belgium gateway public IP pip-pb-dev-media-be was created in the existing dev resource group after an Azure what-if showed one new resource. Azure and public DNS resolve pb-dev-ync4gkw5lgvn6.belgiumcentral.cloudapp.azure.com to 74.152.66.73. The earlier France IP remains reserved. The image submitter now accepts a build region and media Bicep permits a distinct public IP resource name. Focused, Bicep and full local baseline checks pass.
+
+Added a persistent Asterisk admission gate and a drain tool that blocks new controlled calls, waits for all active channels, and refuses an update while any remain. In an isolated Asterisk/SIP test, a first call remained active, a second was rejected during drain, and drain succeeded only after the controlled first call ended. Focused, Bicep and full local baseline checks pass. Belgium image build for the preceding source is running; a source-bound drain-enabled image remains to be built.
 <!-- SECTION:NOTES:END -->
