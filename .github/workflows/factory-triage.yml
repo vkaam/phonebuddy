@@ -106,7 +106,8 @@ jobs:
           echo "::group::Working tree after the agent"
           git status --porcelain --untracked-files=all -- . ':!artifacts'
           echo "::endgroup::"
-          CHANGED=$(git status --porcelain --untracked-files=all -- . ':!artifacts' | cut -c4-)
+          # -z avoids git quoting paths with spaces, which would defeat the ^backlog/ match.
+          CHANGED=$(git status --porcelain -z --untracked-files=all -- . ':!artifacts' | tr '\0' '\n' | cut -c4-)
           [ -n "$CHANGED" ] || fail "the agent created no tasks."
           OUTSIDE=$(printf '%s\n' "$CHANGED" | grep -v '^backlog/' | head -n 20 | paste -sd ' ' - || true)
           if [ -n "$OUTSIDE" ]; then
