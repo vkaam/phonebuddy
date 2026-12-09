@@ -82,8 +82,11 @@ forces relay-only ICE over TURN/TLS. It checks sent and received RTP, the relay
 candidate and non-silent received audio. Install pinned test-only dependencies
 outside the repository with `npm install --prefix /tmp/phonebuddy-gateway-test
 playwright@1.65.1 sip.js@0.21.2`; set `PHONEBUDDY_TEST_MODULES` to its
-`node_modules` directory. Supply the FQDN and short-lived test credentials as
-JSON over stdin, never through command arguments or retained artifacts. Capture
+`node_modules` directory. `tests/gateway_live_check.py` starts the peer and
+uses an ephemeral RSA key to retrieve the test password and short-lived TURN
+credential without exposing their plaintext in Azure Run Command output. It
+passes credentials to the browser over stdin, never through command arguments
+or retained artifacts. Capture
 the certificate hostname, management boundary, source SHA, image version and
 redacted test result. A passing unit test or Bicep deployment is not a
 substitute for this call. This live call has not yet been run.

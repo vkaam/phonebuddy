@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--coturn-version', required=True)
     parser.add_argument('--certbot-version', required=True)
     parser.add_argument('--openssl-version', required=True)
+    parser.add_argument('--builder-vm-size', default='Standard_B2ms')
     args = parser.parse_args()
     if git('status', '--porcelain', '--untracked-files=normal'):
         parser.error('the checkout must be clean so the image matches its source revision')
@@ -47,6 +48,7 @@ def main():
         'coturnVersion': args.coturn_version,
         'certbotVersion': args.certbot_version,
         'opensslVersion': args.openssl_version,
+        'builderVmSize': args.builder_vm_size,
     }
     subprocess.run(['az', 'deployment', 'group', 'create', '--resource-group', args.resource_group,
                     '--name', 'gateway-image-template', '--template-file',

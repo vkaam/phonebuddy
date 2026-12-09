@@ -23,6 +23,8 @@ param coturnVersion string
 param certbotVersion string
 @minLength(1)
 param opensslVersion string
+@description('VM size used only while building; choose one available in the region.')
+param builderVmSize string = 'Standard_B2ms'
 param location string = resourceGroup().location
 
 resource imageTemplate 'Microsoft.VirtualMachineImages/imageTemplates@2022-07-01' = {
@@ -37,7 +39,7 @@ resource imageTemplate 'Microsoft.VirtualMachineImages/imageTemplates@2022-07-01
   }
   properties: {
     buildTimeoutInMinutes: 120
-    vmProfile: { vmSize: 'Standard_B2ms' }
+    vmProfile: { vmSize: builderVmSize }
     source: {
       type: 'PlatformImage'
       publisher: 'Canonical'

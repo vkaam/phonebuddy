@@ -11,7 +11,7 @@ ExecStart=/usr/bin/python3 /opt/phonebuddy/source/bootstrap.py
 ExecStartPost=/usr/bin/systemctl start --no-block asterisk.service coturn.service
 RemainAfterExit=yes
 Restart=on-failure
-RestartSec=60
+RestartSec=900
 
 [Install]
 WantedBy=multi-user.target

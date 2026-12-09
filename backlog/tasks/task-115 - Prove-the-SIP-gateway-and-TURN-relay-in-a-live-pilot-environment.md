@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T19:37:00Z'
+updated_date: '2026-12-09T19:55:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -35,6 +35,9 @@ references:
   - infra/gateway/asterisk/pjsip.conf.template
   - infra/gateway/asterisk/extensions.conf
   - infra/gateway/asterisk/modules.conf
+  - tests/gateway_prepare_peer.py
+  - tests/gateway_live_check.py
+  - tests/test_gateway_live_check.py
 modified_files:
   - infra/gateway/asterisk/rtp.conf
   - infra/gateway/coturn/turnserver.conf.template
@@ -60,6 +63,9 @@ modified_files:
   - infra/gateway/asterisk/pjsip.conf.template
   - infra/gateway/asterisk/extensions.conf
   - infra/gateway/asterisk/modules.conf
+  - tests/gateway_prepare_peer.py
+  - tests/gateway_live_check.py
+  - tests/test_gateway_live_check.py
 priority: high
 type: task
 ordinal: 98000
@@ -113,4 +119,6 @@ Owner approved HTTP-01 on 2026-12-09. Microsoft.VirtualMachineImages and Microso
 Created Azure gallery pbdevgatewayync4gkw5lgvn6, image definition phonebuddy-gateway, and least-privilege image-builder identity via image-foundation.bicep; preview showed only those five resources. Added source-bound image template, package installation, first-boot credential/configuration and Certbot deploy hook. Pinned package installation and certificate/key mismatch behavior passed in disposable Ubuntu containers; focused tests, Bicep baseline and full local baseline passed. No image has yet been built or deployed; live acceptance remains outstanding.
 
 First Azure image build failed before VM creation because Microsoft.ContainerInstance was unregistered; registered that provider. Local integration showed chan_sip claimed the SIP WebSocket protocol, so disabled it. With PJSIP WebSocket running, an Asterisk call to the loopback SIP peer completed and echoed 401 RTP packets. Added the browser relay-only call harness and controlled peer; focused, Bicep and full local baseline checks pass. Live Azure image and call are still pending.
+
+Azure image build operation 7f51c68f-bba0-4747-a627-1221add5e006 failed at VM preflight: Standard_B2ms has France Central capacity restriction. The current subscription reports no unrestricted compatible x64 Gen2 VM under its current quota in that region. Added configurable builder size and a controlled live-call runner with ephemeral RSA-encrypted test credential transport. Local container tests verified Asterisk and coturn serve new certificates after reload without service restart, and verified the encrypted credential handoff. Full local baseline and Bicep baseline passed; live Azure acceptance remains unproven.
 <!-- SECTION:NOTES:END -->
