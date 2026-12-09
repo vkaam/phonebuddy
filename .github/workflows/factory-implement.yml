@@ -266,8 +266,9 @@ jobs:
           if ! python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import backlog_consistency as b; sys.exit(b.main(sys.argv[2:]))' \
             "$RUNNER_TEMP/trusted/scripts" --pr --root "$PWD" --base "$MAIN_SHA" --branch "$BRANCH" \
             --author "$PR_AUTHOR" --output "$RUNNER_TEMP/task-link.json" > "$RUNNER_TEMP/consistency.out"; then
-            ERRORS=$(python3 -I -c 'import json, sys; print("; ".join(json.load(open(sys.argv[1])).get("errors") or ["the check could not run"]))' "$RUNNER_TEMP/task-link.json" 2>/dev/null || echo "the check could not run")
-            fail "backlog_consistency.py --pr failed (scope or task record): $ERRORS"
+            # The errors can name paths the agent chose, so they stay in the log, never in a comment.
+            python3 -I -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1])).get("errors") or []))' "$RUNNER_TEMP/task-link.json" || true
+            fail "backlog_consistency.py --pr failed (scope or task record); see the run log for the paths."
           fi
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
       - name: Push the work and mark the PR ready
@@ -293,7 +294,7 @@ jobs:
             fail "pushing to the task branch failed (nothing was force-pushed)."
           fi
           gh pr ready "$PR" --repo "$REPO" || fail "the work was pushed but marking the PR ready failed."
-          gh pr comment "$PR" --repo "$REPO" --body "$TASK was implemented within its Scope. The publish job re-checked scope and the task record from main's scripts, the implement job reran the Verify commands, and the work was pushed and this PR marked ready. Quality, Task link and review now run; the owner merges. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+          gh pr comment "$PR" --repo "$REPO" --body "$TASK was implemented within its Scope. The publish job re-checked scope and the task record from main's scripts, the implement job reran the Verify commands, and the work was pushed and this PR marked ready. Quality, Task link and review now run; the owner merges. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" || true
 
   report:
     name: Report the failure and leave the PR a draft

@@ -101,6 +101,11 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
         self.assertIn('reason: ${{ steps.gate.outputs.reason }}\n', IMPLEMENT)
         self.assertNotIn('steps.check.outputs.reason', IMPLEMENT)
         self.assertNotIn('reason=', COMMIT_STEP)
+        # Errors from the scope check can contain agent-chosen paths: log them, never comment them.
+        self.assertNotIn('$ERRORS', PUBLISH)
+        self.assertIn('see the run log for the paths', PUBLISH)
+        # A failed comment after the PR was marked ready must not produce a "stays a draft" report.
+        self.assertIn('actions/runs/$GITHUB_RUN_ID" || true\n\n  report', WORKFLOW)
 
     def test_verify_commands_come_from_the_claim_commit_and_run_without_a_shell(self):
         self.assertIn('VERIFY_COMMAND.fullmatch', IMPLEMENT)
