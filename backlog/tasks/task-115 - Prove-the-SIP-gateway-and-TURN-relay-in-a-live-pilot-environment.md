@@ -5,10 +5,14 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T17:45:00Z'
+updated_date: '2026-12-09T17:49:00Z'
 labels: []
 dependencies:
   - TASK-65
+references:
+  - infra/media.bicep
+  - infra/gateway/README.md
+  - infra/gateway/render_config.py
 priority: high
 type: task
 ordinal: 98000
@@ -31,3 +35,20 @@ Split from TASK-65 on 2026-11-19 after its PR (#83) merged with only the Bicep p
 - [ ] #2 A synthetic browser-to-SIP call verifies both media directions, forced TURN, TLS and restricted management access.
 - [ ] #3 Updates drain new calls; active-call limitations and compatible image/configuration rollback are documented and tested.
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Inspect the existing media infrastructure and select a reproducible, pinned Azure VM image build and protected runtime configuration compatible with the approved pilot.
+2. Implement and test the gateway image and controlled test path within the recorded scope.
+3. In the authorized pilot, retain evidence for forced-TURN bidirectional audio, TLS, private management, draining and rollback.
+4. Run the required repository checks and independently review all acceptance evidence.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claim verified on 2026-12-09; current Azure subscription resource inventory returned no virtual machines or Compute Galleries. Pilot subscription, resource group, gateway DNS/certificate and controlled SIP peer details requested before live verification.
+
+Owner identified the existing project subscription and resource group for the pilot. Dev resource group is rg-pb-dev-francecentral-foundation; it has no gateway VM or Compute Gallery. Listing certificates in the dev Key Vault returned ForbiddenByRbac. Local baseline passed with Homebrew Bash and a temporary Playwright browser; Bicep baseline passed using the installed Bicep binary.
+<!-- SECTION:NOTES:END -->
