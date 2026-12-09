@@ -490,6 +490,10 @@ def media_template():
         ('Tcp', '5349'), ('Udp', '5349'), ('Udp', '10000-20000'), ('Tcp', '22'),
     )
     return {
+        'variables': {
+            'gatewaySubnetPrefix': "[cidrSubnet(parameters('vnetAddressPrefix'), 26, 0)]",
+            'bastionSubnetPrefix': "[cidrSubnet(parameters('vnetAddressPrefix'), 26, 1)]",
+        },
         'parameters': {
             'deployMedia': {'defaultValue': False},
             'imageGalleryName': {},
@@ -502,11 +506,11 @@ def media_template():
             {'type': 'Microsoft.Network/virtualNetworks', 'properties': {}},
             {'type': 'Microsoft.Network/networkSecurityGroups', 'properties': {
                 'securityRules': [
-                    {'properties': {'direction': 'Inbound', 'protocol': protocol,
+                    {'properties': {'direction': 'Inbound', 'protocol': protocol, 'priority': 100 + index,
                                    'destinationPortRange': port,
                                    'sourceAddressPrefix': ('10.65.0.64/26' if port == '22'
                                                            else 'Internet')}}
-                    for protocol, port in ports
+                    for index, (protocol, port) in enumerate(ports)
                 ] + [
                     {'properties': {'direction': 'Outbound', 'access': access,
                                    'protocol': protocol, 'destinationPortRange': port,
@@ -515,7 +519,6 @@ def media_template():
                         ('Allow', 'Udp', '53', 'Internet', 200),
                         ('Allow', 'Udp', '53', 'AzurePlatformDNS', 205),
                         ('Allow', 'Udp', '123', 'Internet', 210),
-                        ('Allow', 'Udp', '123', 'AzurePlatformTime', 215),
                         ('Allow', 'Tcp', '443', 'Internet', 220),
                         ('Allow', 'Tcp', '5061', 'Internet', 230),
                         ('Allow', 'Udp', '10000-20000', 'Internet', 240),
@@ -553,6 +556,18 @@ def media_template():
 class MediaTemplateSecurityTests(unittest.TestCase):
     def test_complete_opt_in_media_template_passes(self):
         validate_media(media_template())
+
+    def test_subnets_must_have_valid_distinct_prefixes(self):
+        template = media_template()
+        template['variables']['bastionSubnetPrefix'] = "[cidrSubnet(parameters('vnetAddressPrefix'), 2, 1)]"
+        with self.assertRaisesRegex(ValueError, 'separate /26 subnets'):
+            validate_media(template)
+
+    def test_inbound_priorities_must_be_valid(self):
+        template = media_template()
+        template['resources'][1]['properties']['securityRules'][0]['properties']['priority'] = 90
+        with self.assertRaisesRegex(ValueError, 'priorities must be unique'):
+            validate_media(template)
 
     def test_gateway_custom_data_cannot_contain_credentials(self):
         template = media_template()

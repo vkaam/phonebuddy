@@ -27,7 +27,7 @@ param releaseVersion string
 @minLength(3)
 param gatewayFqdn string
 
-@description('Non-overlapping private address space for this environment media VNet.')
+@description('Non-overlapping /24 IPv4 address space for this environment media VNet.')
 param vnetAddressPrefix string
 
 @description('SSH public key used only through Azure Bastion; password login is disabled.')
@@ -47,8 +47,8 @@ var tags = {
   releaseVersion: releaseVersion
 }
 var vnetName = 'vnet-pb-${environment}-media'
-var gatewaySubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 0)
-var bastionSubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 1)
+var gatewaySubnetPrefix = cidrSubnet(vnetAddressPrefix, 26, 0)
+var bastionSubnetPrefix = cidrSubnet(vnetAddressPrefix, 26, 1)
 var privateGatewayAddress = cidrHost(gatewaySubnetPrefix, 4)
 var gatewayName = 'vm-pb-${environment}-media'
 var bastionPublicIpName = 'pip-pb-${environment}-bastion'
@@ -85,7 +85,7 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
       {
         name: 'AllowAcmeHttpValidation'
         properties: {
-          priority: 90
+          priority: 105
           direction: 'Inbound'
           access: 'Allow'
           protocol: 'Tcp'
@@ -222,19 +222,6 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
           sourcePortRange: '*'
           sourceAddressPrefix: '*'
           destinationAddressPrefix: 'Internet'
-          destinationPortRange: '123'
-        }
-      }
-      {
-        name: 'AllowAzurePlatformTime'
-        properties: {
-          priority: 215
-          direction: 'Outbound'
-          access: 'Allow'
-          protocol: 'Udp'
-          sourcePortRange: '*'
-          sourceAddressPrefix: '*'
-          destinationAddressPrefix: 'AzurePlatformTime'
           destinationPortRange: '123'
         }
       }

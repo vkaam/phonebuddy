@@ -618,11 +618,20 @@ def validate_media(template):
         raise ValueError('Gateway image must be an explicitly selected version')
     if 'defaultValue' in parameters.get('releaseVersion', {}):
         raise ValueError('Gateway release version must be explicit')
+    variables = template.get('variables', {})
+    for name, index in (('gatewaySubnetPrefix', 0), ('bastionSubnetPrefix', 1)):
+        expected = f"[cidrSubnet(parameters('vnetAddressPrefix'), 26, {index})]"
+        if variables.get(name) != expected:
+            raise ValueError('Gateway and Bastion require separate /26 subnets')
 
     nsg = by_type['Microsoft.Network/networkSecurityGroups'].get('properties', {})
     rules = nsg.get('securityRules', [])
     inbound = [rule.get('properties', {}) for rule in rules
                if rule.get('properties', {}).get('direction') == 'Inbound']
+    priorities = [rule.get('priority') for rule in inbound]
+    if (any(not isinstance(priority, int) or not 100 <= priority <= 4096 for priority in priorities)
+            or len(set(priorities)) != len(priorities)):
+        raise ValueError('Media inbound priorities must be unique and between 100 and 4096')
     expected_inbound = {
         ('Tcp', '80'), ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
         ('Tcp', '5349'), ('Udp', '5349'), ('Udp', '10000-20000'), ('Tcp', '22'),
@@ -644,7 +653,6 @@ def validate_media(template):
         ('Allow', 'Udp', '53', 'Internet'),
         ('Allow', 'Udp', '53', 'AzurePlatformDNS'),
         ('Allow', 'Udp', '123', 'Internet'),
-        ('Allow', 'Udp', '123', 'AzurePlatformTime'),
         ('Allow', 'Tcp', '443', 'Internet'),
         ('Allow', 'Tcp', '5061', 'Internet'),
         ('Allow', 'Udp', '10000-20000', 'Internet'),
