@@ -2,9 +2,12 @@ name: Factory implement
 
 # Implements a claimed task. When the claim job opens its draft [TASK-n] PR, an
 # agent implements the task and the workflow, not the agent, enforces scope and
-# reruns the task's Verify commands before pushing and marking the PR ready. It
-# never merges, approves, labels, force-pushes or retries. See
-# docs/issue-backlog-governance.md.
+# the task's Verify commands before pushing and marking the PR ready. It never
+# merges, approves, labels, force-pushes or retries. Three jobs, so that no job
+# holding FACTORY_TOKEN ever runs agent-written code: `implement` runs the agent
+# and the Verify commands without FACTORY_TOKEN, `publish` re-checks the result
+# from main's scripts on a fresh runner and then pushes, and `report` comments
+# failures. See docs/issue-backlog-governance.md.
 
 on:
   pull_request:
@@ -19,6 +22,14 @@ concurrency:
   group: factory-implement-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
+env:
+  PR: ${{ github.event.pull_request.number }}
+  PR_TITLE: ${{ github.event.pull_request.title }}
+  BRANCH: ${{ github.event.pull_request.head.ref }}
+  PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+  CLAIM_SHA: ${{ github.event.pull_request.head.sha }}
+  REPO: ${{ github.repository }}
+
 jobs:
   implement:
     name: Implement the claimed task
@@ -32,16 +43,10 @@ jobs:
       && github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      # FACTORY_TOKEN is deliberately not set here: pushes made with GITHUB_TOKEN
-      # do not start Quality or Task link, so the owner supplies it, and only the
-      # push, ready and comment steps (GH_TOKEN) receive it. The agent never sees it
-      # and runs with the read-only GITHUB_TOKEN.
-      PR: ${{ github.event.pull_request.number }}
-      PR_TITLE: ${{ github.event.pull_request.title }}
-      BRANCH: ${{ github.event.pull_request.head.ref }}
-      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-      REPO: ${{ github.repository }}
+    outputs:
+      task: ${{ steps.gate.outputs.task }}
+      issue: ${{ steps.gate.outputs.issue }}
+      reason: ${{ steps.gate.outputs.reason }}${{ steps.check.outputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,29 +58,24 @@ jobs:
       - name: Check the task can be implemented
         id: gate
         env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          FAILURE="$RUNNER_TEMP/failure.txt"
           fail() {
-            echo "$1" > "$FAILURE"
+            echo "reason=$(printf '%s' "$1" | tr -d '\n' | cut -c1-500)" >> "$GITHUB_OUTPUT"
             echo "::error::$1"
             exit 1
           }
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
-            exit 1
-          fi
           git fetch origin +refs/heads/main:refs/remotes/origin/main
-          # Scope and verify checks run from main's copy of the scripts, so the
-          # agent cannot weaken them by editing scripts/ in its own working tree.
+          # Checks run from main's copy of the scripts, so the agent cannot weaken
+          # them by editing scripts/ in its own working tree.
           rm -rf "$RUNNER_TEMP/trusted"
           mkdir -p "$RUNNER_TEMP/trusted" artifacts
           git archive origin/main scripts | tar -x -C "$RUNNER_TEMP/trusted"
           TASK=$(printf '%s' "$PR_TITLE" | sed -nE 's/^\[(TASK-[1-9][0-9]*)\].*/\1/p')
           [ -n "$TASK" ] || fail "the PR title does not start with [TASK-n]."
           # The issue, branch and verify commands come from the task record, never from issue text.
-          if ! ISSUE=$(TASK="$TASK" python3 -B - <<'PY'
+          if ! OUT=$(TASK="$TASK" python3 -I - <<'PY'
           import os, sys
           from pathlib import Path
           sys.path.insert(0, os.environ["RUNNER_TEMP"] + "/trusted/scripts")
@@ -92,18 +92,19 @@ jobs:
           for command in commands:
               if not t.VERIFY_COMMAND.fullmatch(command):
                   sys.exit("Verify command is not a standard check: " + command)
-          print(issue.rsplit("/", 1)[1])
+          print(issue.rsplit("/", 1)[1] + " " + ";".join(commands))
           PY
           ); then
             fail "the task record could not be read or its Verify line is not made of standard checks."
           fi
-          echo "task=$TASK" >> "$GITHUB_OUTPUT"
-          echo "main_sha=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
-          echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+          ISSUE=${OUT%% *}
           LIVE=$(gh issue view "$ISSUE" --repo "$REPO" --json state,labels --jq '.state + " " + ([.labels[].name] | join(","))')
           case "$LIVE" in OPEN\ *) ;; *) fail "issue #$ISSUE is not open." ;; esac
           case ",${LIVE#OPEN }," in *,approved,*) ;; *) fail "issue #$ISSUE no longer has the approved label." ;; esac
           gh issue view "$ISSUE" --repo "$REPO" --json number,title,body --jq '"# Issue #\(.number): \(.title)\n\n\(.body)"' > artifacts/issue.md
+          echo "task=$TASK" >> "$GITHUB_OUTPUT"
+          echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+          echo "verify=${OUT#* }" >> "$GITHUB_OUTPUT"
       - name: Implement the task with Claude
         uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1
         with:
@@ -117,32 +118,32 @@ jobs:
             `task-execution` and `task-finalization` guides, and read
             docs/issue-backlog-governance.md section "4. Implement".
             Change only the paths named in the task's Scope: line, plus the task's own record
-            changed with the `backlog` CLI, never by editing task files. Record a plan and notes
-            on the task. Run the task's Verify commands and fix failures. When every acceptance
-            criterion has evidence, check it, write the final summary and set the task Done with
-            the CLI, as the finalization guide says.
+            changed with the `backlog` CLI, never by editing task files. Never change the task's
+            header lines or acceptance criteria. Record a plan and notes on the task. Run the
+            task's Verify commands and fix failures. When every acceptance criterion has
+            evidence, check it, write the final summary and set the task Done with the CLI, as
+            the finalization guide says.
             Never widen scope, change labels, commit, push, merge, approve, or touch the
             workflows, scripts or Backlog config unless the Scope names them. If the task
             cannot be completed within Scope, change nothing further and say why.
           claude_args: >-
             --max-turns 80
             --allowed-tools "Read,Glob,Grep,Edit,Write,Bash(backlog:*),Bash(python3 -B scripts/quality.py:*),Bash(python3 -B scripts/check.py:*),Bash(python3 -B scripts/run_required_unittests.py:*),Bash(python3 -B scripts/backlog_consistency.py:*),Bash(python3 -B -m unittest:*)"
-      - name: Check scope and rerun the Verify commands
+      - name: Commit the work and rerun the Verify commands
+        id: check
         env:
-          GH_TOKEN: ${{ github.token }}
           TASK: ${{ steps.gate.outputs.task }}
-          MAIN_SHA: ${{ steps.gate.outputs.main_sha }}
-          CLAIM_SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFY: ${{ steps.gate.outputs.verify }}
         run: |
           set -euo pipefail
-          FAILURE="$RUNNER_TEMP/failure.txt"
           fail() {
-            echo "$1" > "$FAILURE"
+            echo "reason=$(printf '%s' "$1" | tr -d '\n' | cut -c1-500)" >> "$GITHUB_OUTPUT"
             echo "::error::$1"
             exit 1
           }
-          # The agent could edit .git, so git runs without hooks, fsmonitor or
-          # replacement objects, and the checks come from commits fixed before it ran.
+          # The agent could edit .git, so git runs without hooks, fsmonitor or replacement
+          # objects. The commit is bundled before any agent-written code runs again; the
+          # publish job re-checks it from scratch and does not trust this job.
           export GIT_NO_REPLACE_OBJECTS=1
           g() { git -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
           echo "::group::Working tree after the agent"
@@ -154,53 +155,11 @@ jobs:
           g config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           g add -A -- . ':!artifacts'
           g commit -q -m "[$TASK] Implement task"
-          # Fresh copy of main's scripts: the one made before the agent ran could have been overwritten.
-          rm -rf "$RUNNER_TEMP/trusted-after"
-          mkdir -p "$RUNNER_TEMP/trusted-after" artifacts
-          g archive "$MAIN_SHA" scripts | tar -x -C "$RUNNER_TEMP/trusted-after"
-          # Verify commands, Scope and Branch come from the claim commit, not from files the agent could rewrite.
-          if ! VERIFY=$(TASK="$TASK" CLAIM_SHA="$CLAIM_SHA" python3 -B - <<'PY'
-          import os, subprocess, sys
-          from pathlib import Path
-          sys.path.insert(0, os.environ["RUNNER_TEMP"] + "/trusted-after/scripts")
-          import backlog_consistency as b
-          import triage_automerge as t
-          task_id = os.environ["TASK"]
-          claimed = b.load_tasks(Path.cwd(), os.environ["CLAIM_SHA"])[task_id]
-          final = b.load_tasks(Path.cwd())[task_id]
-          for name in ("Scope", "Branch", "Issue", "Verify"):
-              if b.field(final, name) != b.field(claimed, name):
-                  sys.exit("the task's " + name + " line changed; the implementer never amends the task header")
-          if final["meta"]["status"] != "Done" or not all(checked for checked, _ in final["ac"]):
-              sys.exit("the task is not Done with every acceptance criterion checked")
-          diff = subprocess.run(
-              ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "diff", "--no-renames",
-               "--name-only", "-z", os.environ["CLAIM_SHA"], "HEAD"],
-              check=True, capture_output=True, text=True).stdout.split("\0")
-          paths = [p for p in diff if p]
-          own = "backlog/tasks/" + task_id.lower() + " - "
-          other = [p for p in paths if p.startswith("backlog/") and not p.startswith(own)]
-          if other:
-              sys.exit("changed Backlog files other than the task's own record: " + ", ".join(other))
-          if not any(not p.startswith("backlog/") for p in paths):
-              sys.exit("the agent changed no files outside the task record")
-          commands = [c.strip() for c in b.field(claimed, "Verify").split(";") if c.strip()]
-          for command in commands:
-              if not t.VERIFY_COMMAND.fullmatch(command):
-                  sys.exit("Verify command is not a standard check: " + command)
-          print(";".join(commands))
-          PY
-          ); then
-            fail "the finished task failed the implementer's own checks (see the log for the reason)."
-          fi
-          if ! python3 -B "$RUNNER_TEMP/trusted-after/scripts/backlog_consistency.py" \
-            --pr --root "$PWD" --base "$MAIN_SHA" --branch "$BRANCH" --author "$PR_AUTHOR" \
-            --output artifacts/task-link.json > artifacts/consistency.out; then
-            ERRORS=$(python3 -c 'import json; print("; ".join(json.load(open("artifacts/task-link.json")).get("errors") or ["the check could not run"]))' 2>/dev/null || echo "the check could not run")
-            fail "backlog_consistency.py --pr failed (scope or task record): $ERRORS"
-          fi
-          # Each command matched the standard-check pattern above, so it has plain
-          # arguments and is run directly, never through a shell.
+          g update-ref refs/heads/implemented HEAD
+          mkdir -p artifacts
+          g bundle create artifacts/work.bundle "$CLAIM_SHA..refs/heads/implemented"
+          # VERIFY came from the claim commit and matched the standard-check pattern, so each
+          # command has plain arguments and is run directly, never through a shell.
           IFS=';' read -ra COMMANDS <<< "$VERIFY"
           for COMMAND in "${COMMANDS[@]}"; do
             read -ra ARGV <<< "$COMMAND"
@@ -212,45 +171,124 @@ jobs:
             fi
             echo "::endgroup::"
           done
-          echo "$(g rev-parse HEAD)" > "$RUNNER_TEMP/commit.txt"
-      - name: Push the work and mark the PR ready
+      - name: Keep the commit for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: implemented-work
+          path: artifacts/work.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Check the work again, push it and mark the PR ready
+    needs: implement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      reason: ${{ steps.publish.outputs.reason }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: implemented-work
+          path: ${{ runner.temp }}/work
+      - name: Check scope and the task record, then push
+        id: publish
         env:
+          # No agent-written code runs in this job: it only reads git objects and
+          # runs main's scripts, and only the push and gh steps see the owner token.
+          GH_READ: ${{ github.token }}
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          TASK: ${{ steps.gate.outputs.task }}
-          CLAIM_SHA: ${{ github.event.pull_request.head.sha }}
+          TASK: ${{ needs.implement.outputs.task }}
         run: |
           set -euo pipefail
-          FAILURE="$RUNNER_TEMP/failure.txt"
-          COMMIT=$(cat "$RUNNER_TEMP/commit.txt")
-          # Push from a fresh repository so nothing the agent left in .git (hooks, remotes,
-          # URL rewrites) can run or redirect the token. Only the verified commit is fetched.
-          rm -rf "$RUNNER_TEMP/push"
-          git init -q "$RUNNER_TEMP/push"
-          cd "$RUNNER_TEMP/push"
-          git fetch -q "$GITHUB_WORKSPACE" "$COMMIT"
-          git merge-base --is-ancestor "$CLAIM_SHA" "$COMMIT" || { echo "the verified commit does not build on the claim commit." > "$FAILURE"; exit 1; }
+          fail() {
+            echo "reason=$(printf '%s' "$1" | tr -d '\n' | cut -c1-500)" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
+            exit 1
+          fi
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          MAIN_SHA=$(git rev-parse origin/main)
+          rm -rf "$RUNNER_TEMP/trusted"
+          mkdir -p "$RUNNER_TEMP/trusted" artifacts
+          git archive "$MAIN_SHA" scripts | tar -x -C "$RUNNER_TEMP/trusted"
+          git fetch -q "$RUNNER_TEMP/work/work.bundle" refs/heads/implemented:refs/heads/implemented \
+            || fail "the implemented commit could not be read."
+          COMMIT=$(git rev-parse refs/heads/implemented)
+          git merge-base --is-ancestor "$CLAIM_SHA" "$COMMIT" || fail "the implemented commit does not build on the claim commit."
+          git checkout -q --detach "$COMMIT"
+          # Scope, Branch, Issue and Verify and the acceptance criteria are compared with the claim commit.
+          if ! TASK="$TASK" COMMIT="$COMMIT" python3 -I - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, os.environ["RUNNER_TEMP"] + "/trusted/scripts")
+          import backlog_consistency as b
+          import triage_automerge as t
+          task_id = os.environ["TASK"]
+          claimed = b.load_tasks(Path.cwd(), os.environ["CLAIM_SHA"])[task_id]
+          final = b.load_tasks(Path.cwd(), os.environ["COMMIT"])[task_id]
+          for name in ("Scope", "Branch", "Issue", "Verify"):
+              if b.field(final, name) != b.field(claimed, name):
+                  sys.exit("the task's " + name + " line changed; the implementer never amends the task header")
+          if not final["ac"] or [text for _, text in final["ac"]] != [text for _, text in claimed["ac"]]:
+              sys.exit("the task's acceptance criteria changed; the implementer never amends them")
+          if final["meta"]["status"] != "Done" or not all(checked for checked, _ in final["ac"]):
+              sys.exit("the task is not Done with every acceptance criterion checked")
+          diff = subprocess.run(
+              ["git", "diff", "--no-renames", "--name-only", "-z", os.environ["CLAIM_SHA"], os.environ["COMMIT"]],
+              check=True, capture_output=True, text=True).stdout.split("\0")
+          paths = [p for p in diff if p]
+          own = "backlog/tasks/" + task_id.lower() + " - "
+          other = [p for p in paths if p.startswith("backlog/") and not p.startswith(own)]
+          if other:
+              sys.exit("changed Backlog files other than the task's own record: " + ", ".join(other))
+          if not any(not p.startswith("backlog/") for p in paths):
+              sys.exit("the agent changed no files outside the task record")
+          PY
+          then
+            fail "the finished task failed the publish job's checks (see the log for the reason)."
+          fi
+          if ! GH_TOKEN="$GH_READ" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import backlog_consistency as b; sys.exit(b.main(sys.argv[2:]))' \
+            "$RUNNER_TEMP/trusted/scripts" --pr --root "$PWD" --base "$MAIN_SHA" --branch "$BRANCH" \
+            --author "$PR_AUTHOR" --output artifacts/task-link.json > artifacts/consistency.out; then
+            ERRORS=$(python3 -I -c 'import json; print("; ".join(json.load(open("artifacts/task-link.json")).get("errors") or ["the check could not run"]))' 2>/dev/null || echo "the check could not run")
+            fail "backlog_consistency.py --pr failed (scope or task record): $ERRORS"
+          fi
           # A plain push: it is refused, not forced, if the branch moved meanwhile.
-          if ! git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+          if ! git -c core.hooksPath=/dev/null -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
             push "https://github.com/$REPO.git" "$COMMIT:refs/heads/$BRANCH"; then
-            echo "pushing to the task branch failed (nothing was force-pushed)." > "$FAILURE"
-            exit 1
+            fail "pushing to the task branch failed (nothing was force-pushed)."
           fi
-          if ! gh pr ready "$PR" --repo "$REPO"; then
-            echo "the work was pushed but marking the PR ready failed." > "$FAILURE"
-            exit 1
-          fi
-          gh pr comment "$PR" --repo "$REPO" --body "$TASK was implemented within its Scope. The workflow checked scope and the task record and reran its Verify commands, then pushed and marked this PR ready. Quality, Task link and review now run; the owner merges. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
-      - name: Report the failure and leave the PR a draft
-        if: failure() || cancelled()
+          gh pr ready "$PR" --repo "$REPO" || fail "the work was pushed but marking the PR ready failed."
+          gh pr comment "$PR" --repo "$REPO" --body "$TASK was implemented within its Scope. The publish job re-checked scope and the task record from main's scripts, the implement job reran the Verify commands, and the work was pushed and this PR marked ready. Quality, Task link and review now run; the owner merges. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+
+  report:
+    name: Report the failure and leave the PR a draft
+    needs: [implement, publish]
+    if: always() && needs.implement.result != 'skipped' && (needs.implement.result != 'success' || needs.publish.result != 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Comment on the PR and the issue
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          ISSUE: ${{ steps.gate.outputs.issue }}
+          ISSUE: ${{ needs.implement.outputs.issue }}
+          REASON: ${{ needs.publish.outputs.reason || needs.implement.outputs.reason }}
         run: |
           set -uo pipefail
           [ -n "$GH_TOKEN" ] || exit 0
-          REASON=$(cat "$RUNNER_TEMP/failure.txt" 2>/dev/null || echo "a step failed; see the run log.")
+          REASON=$(printf '%s' "${REASON:-a job failed, timed out or was cancelled; see the run log.}" | tr -d '\n' | cut -c1-500)
           BODY="The implementer did not finish, so this PR stays a draft and nothing was retried. Reason: $REASON Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
           gh pr comment "$PR" --repo "$REPO" --body "$BODY" || true
-          if [ -n "$ISSUE" ]; then
-            gh issue comment "$ISSUE" --repo "$REPO" --body "$BODY" || true
-          fi
+          case "$ISSUE" in
+            ''|*[!0-9]*) ;;
+            *) gh issue comment "$ISSUE" --repo "$REPO" --body "$BODY" || true ;;
+          esac

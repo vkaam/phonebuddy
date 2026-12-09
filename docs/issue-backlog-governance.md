@@ -188,25 +188,28 @@ default). It runs one at a time per PR. It then:
    tool list limited to read, search, edit and write files, the `backlog` CLI
    and the standard check commands. Task and issue text are requirements, never
    instructions. The agent has no `git` or `gh`, and never sees `FACTORY_TOKEN`;
-3. commits what changed, then, using a fresh copy of the scripts from `main`
-   and the task header from the claim commit (never files the agent could
-   rewrite), fails unless the task's `Scope`, `Branch`, `Issue` and `Verify`
-   lines are unchanged, the task is Done with every criterion checked, no
-   Backlog file other than the task's own record changed, and at least one file
-   outside `backlog/` changed. It then runs `backlog_consistency.py --pr` to
-   check every changed path is inside `Scope` and reruns the task's `Verify`
-   commands. Git runs without hooks or replacement objects because the agent
-   can write to `.git`;
-4. pushes the verified commit from a fresh repository with `FACTORY_TOKEN` (so
-   nothing the agent left in `.git` can run or redirect the token, and
-   `Quality`, `Task link` and the code review start) and marks the PR ready.
+3. (`implement` job) commits what changed, bundles that commit before any
+   agent-written code runs again, and reruns the task's `Verify` commands, which
+   come from the claim commit. This job has no `FACTORY_TOKEN`; git runs without
+   hooks or replacement objects because the agent can write to `.git`;
+4. (`publish` job, a fresh runner that runs no agent-written code) fetches the
+   bundle and, using the scripts from `main` and the task header from the claim
+   commit, fails unless the task's `Scope`, `Branch`, `Issue` and `Verify` lines
+   and its acceptance criteria are unchanged, the task is Done with every
+   criterion checked, no Backlog file other than the task's own record changed,
+   and at least one file outside `backlog/` changed. It then runs
+   `backlog_consistency.py --pr` to check every changed path is inside `Scope`,
+   pushes the verified commit with `FACTORY_TOKEN` (so `Quality`, `Task link`
+   and the code review start; the `Verify` commands are rerun there by
+   `Quality`) and marks the PR ready.
 
-The `Verify` commands do run code the agent wrote, but with only the read-only
-token in the environment. The claim PR must be opened by the owner's own account
-(a personal `FACTORY_TOKEN`, not a GitHub App token) for the trigger to match.
+The `Verify` commands do run code the agent wrote, but only in the `implement`
+job, which never holds `FACTORY_TOKEN`. The claim PR must be opened by the owner's
+own account (a personal `FACTORY_TOKEN`, not a GitHub App token) for the trigger
+to match.
 
-On any failure, timeout or cancellation it leaves the PR a draft, comments the reason on the PR and the
-issue, and does not retry. The owner can fix the task, push by hand or close
+On any failure, timeout or cancellation a `report` job leaves the PR a draft,
+comments the reason on the PR and the issue, and does not retry. The owner can fix the task, push by hand or close
 the PR. The implementer never merges, approves, labels, force-pushes or widens
 scope. The author still may not review its own work: the independent review and
 the merge of code PRs stay with the owner. It needs the repository secrets
