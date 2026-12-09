@@ -75,6 +75,17 @@ class FactoryTriageWorkflowTests(unittest.TestCase):
         self.assertIn("git status --porcelain -z", guard.split('CHANGED=$(', 1)[1].split('\n', 1)[0])
         self.assertIn('|| true', guard.split('OUTSIDE=$(', 1)[1].split('\n', 1)[0])
 
+    def test_auto_merge_is_decided_by_the_checked_in_script_and_never_approves(self):
+        guard = WORKFLOW.split('- name: Open the Backlog-only PR', 1)[1]
+        self.assertIn('scripts/triage_automerge.py --issue-file artifacts/issue.md', guard)
+        self.assertLess(guard.index('gh pr create'), guard.index('triage_automerge.py'))
+        self.assertIn('gh pr merge "$PR_URL" --repo "$REPO" --auto --squash', guard)
+        self.assertEqual(guard.count('gh pr merge'), 1)
+        self.assertIn('Owner review needed before merge', guard)
+        self.assertNotIn('--admin', guard)
+        self.assertNotIn('gh pr review', guard)
+        self.assertNotIn('--approve', guard)
+
 
 if __name__ == '__main__':
     unittest.main()

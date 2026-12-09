@@ -115,6 +115,9 @@ jobs:
           fi
           python3 -B scripts/backlog_consistency.py --offline > artifacts/consistency.out \
             || fail "the drafted tasks failed backlog_consistency.py --offline."
+          # Existing records must not change; only new task files may auto-merge.
+          MODIFIED=$(git diff --name-only HEAD -- . ':!artifacts' | paste -sd ' ' - || true)
+          mapfile -t TASKS < <(printf '%s\n' "$CHANGED" | grep -v '^$' || true)
           BRANCH="triage/gh-$ISSUE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -128,5 +131,21 @@ jobs:
             echo
             echo "Refs #$ISSUE"
           } > artifacts/pr.md
-          gh pr create --repo "$REPO" --base main --head "$BRANCH" \
-            --title "Triage issue #$ISSUE into Backlog tasks" --body-file artifacts/pr.md
+          PR_URL=$(gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+            --title "Triage issue #$ISSUE into Backlog tasks" --body-file artifacts/pr.md)
+          echo "$PR_URL"
+          # Auto-merge only small, issue-derived scopes. The decision comes from
+          # scripts/triage_automerge.py on main, never from agent-written files.
+          EXTRA=()
+          [ -z "$MODIFIED" ] || EXTRA=(--reason "existing files were modified: $MODIFIED")
+          python3 -B scripts/triage_automerge.py --issue-file artifacts/issue.md "${EXTRA[@]}" "${TASKS[@]}" > artifacts/automerge.json
+          if python3 -c 'import json,sys; sys.exit(0 if json.load(open("artifacts/automerge.json"))["auto_merge"] else 1)'; then
+            if gh pr merge "$PR_URL" --repo "$REPO" --auto --squash; then
+              gh pr comment "$PR_URL" --repo "$REPO" --body "Auto-merge enabled: the drafted tasks are small and stay inside paths the issue names. It merges when Quality and Task link pass."
+            else
+              gh pr comment "$PR_URL" --repo "$REPO" --body "Owner review needed: auto-merge could not be enabled. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+            fi
+          else
+            REASONS=$(python3 -c 'import json; print("\n".join("- " + r for r in json.load(open("artifacts/automerge.json"))["reasons"]))')
+            gh pr comment "$PR_URL" --repo "$REPO" --body "$(printf 'Owner review needed before merge:\n\n%s' "$REASONS")"
+          fi
