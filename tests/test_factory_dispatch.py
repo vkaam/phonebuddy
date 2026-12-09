@@ -81,6 +81,20 @@ class FactoryDispatchTests(unittest.TestCase):
     def test_nothing_to_do_says_why(self):
         self.assertIn("No eligible", self.decide([])["reason"])
 
+    def test_open_pr_listing_at_the_limit_fails_closed(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        def fake(count):
+            titles = [{"title": f"Bump {i}"} for i in range(count)]
+            return mock.patch.object(d, "run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(titles)))
+        with fake(d.PR_LIMIT - 1):
+            self.assertEqual(len(d.live_open_pr_titles("o/r")), d.PR_LIMIT - 1)
+        with fake(d.PR_LIMIT):
+            with self.assertRaises(RuntimeError):
+                d.live_open_pr_titles("o/r")
+
 
 if __name__ == "__main__":
     unittest.main()

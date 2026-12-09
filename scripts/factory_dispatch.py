@@ -63,11 +63,18 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, timeout=120)
 
 
+PR_LIMIT = 200
+
+
 def live_open_pr_titles(repo):
-    out = run("gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "200", "--json", "title")
+    out = run("gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", str(PR_LIMIT), "--json", "title")
     if out.returncode:
         raise RuntimeError("could not list open pull requests")
-    return [p["title"] for p in json.loads(out.stdout)]
+    titles = [p["title"] for p in json.loads(out.stdout)]
+    if len(titles) >= PR_LIMIT:
+        # The listing may be truncated, so it cannot prove that no task PR is open.
+        raise RuntimeError(f"{PR_LIMIT} or more open pull requests; cannot confirm none is a task PR")
+    return titles
 
 
 def live_remote_branches():
