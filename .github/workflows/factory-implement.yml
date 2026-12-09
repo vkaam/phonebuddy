@@ -46,7 +46,7 @@ jobs:
     outputs:
       task: ${{ steps.gate.outputs.task }}
       issue: ${{ steps.gate.outputs.issue }}
-      reason: ${{ steps.gate.outputs.reason }}${{ steps.check.outputs.reason }}
+      reason: ${{ steps.gate.outputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,14 +130,14 @@ jobs:
             --max-turns 80
             --allowed-tools "Read,Glob,Grep,Edit,Write,Bash(backlog:*),Bash(python3 -B scripts/quality.py:*),Bash(python3 -B scripts/check.py:*),Bash(python3 -B scripts/run_required_unittests.py:*),Bash(python3 -B scripts/backlog_consistency.py:*),Bash(python3 -B -m unittest:*)"
       - name: Commit the work and rerun the Verify commands
-        id: check
         env:
           TASK: ${{ steps.gate.outputs.task }}
           VERIFY: ${{ steps.gate.outputs.verify }}
         run: |
           set -euo pipefail
+          # Verify runs agent-written code, which could write step outputs, so no reason
+          # text from this step is passed on; the report job uses a fixed message.
           fail() {
-            echo "reason=$(printf '%s' "$1" | tr -d '\n' | cut -c1-500)" >> "$GITHUB_OUTPUT"
             echo "::error::$1"
             exit 1
           }
@@ -185,7 +185,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
-      reason: ${{ steps.publish.outputs.reason }}
+      reason: ${{ steps.check.outputs.reason }}${{ steps.push.outputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,13 +196,12 @@ jobs:
         with:
           name: implemented-work
           path: ${{ runner.temp }}/work
-      - name: Check scope and the task record, then push
-        id: publish
+      - name: Check scope and the task record
+        id: check
         env:
-          # No agent-written code runs in this job: it only reads git objects and
-          # runs main's scripts, and only the push and gh steps see the owner token.
-          GH_READ: ${{ github.token }}
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          # No agent-written code runs in this job: it only reads git objects and runs
+          # main's scripts. The owner token is only in the push step below.
+          GH_TOKEN: ${{ github.token }}
           TASK: ${{ needs.implement.outputs.task }}
         run: |
           set -euo pipefail
@@ -211,19 +210,19 @@ jobs:
             echo "::error::$1"
             exit 1
           }
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
-            exit 1
-          fi
           git fetch origin +refs/heads/main:refs/remotes/origin/main
           MAIN_SHA=$(git rev-parse origin/main)
           rm -rf "$RUNNER_TEMP/trusted"
-          mkdir -p "$RUNNER_TEMP/trusted" artifacts
+          mkdir -p "$RUNNER_TEMP/trusted"
           git archive "$MAIN_SHA" scripts | tar -x -C "$RUNNER_TEMP/trusted"
+          [ -f "$RUNNER_TEMP/work/work.bundle" ] && git bundle verify -q "$RUNNER_TEMP/work/work.bundle" \
+            || fail "the implemented work bundle is missing or invalid."
           git fetch -q "$RUNNER_TEMP/work/work.bundle" refs/heads/implemented:refs/heads/implemented \
             || fail "the implemented commit could not be read."
           COMMIT=$(git rev-parse refs/heads/implemented)
-          git merge-base --is-ancestor "$CLAIM_SHA" "$COMMIT" || fail "the implemented commit does not build on the claim commit."
+          # A legitimate run is exactly one commit on the claim: the agent has no git.
+          [ "$(git rev-list --count "$CLAIM_SHA..$COMMIT")" = 1 ] && [ "$(git rev-parse "$COMMIT^@")" = "$CLAIM_SHA" ] \
+            || fail "the implemented work is not exactly one commit on the claim commit."
           git checkout -q --detach "$COMMIT"
           # Scope, Branch, Issue and Verify and the acceptance criteria are compared with the claim commit.
           if ! TASK="$TASK" COMMIT="$COMMIT" python3 -I - <<'PY'
@@ -250,17 +249,39 @@ jobs:
           other = [p for p in paths if p.startswith("backlog/") and not p.startswith(own)]
           if other:
               sys.exit("changed Backlog files other than the task's own record: " + ", ".join(other))
+          # backlog_consistency.py ignores artifacts/ when it checks Scope, so reject it here.
+          hidden = [p for p in paths if p == "artifacts" or p.startswith("artifacts/")]
+          if hidden:
+              sys.exit("changed files under artifacts/, which the scope check ignores: " + ", ".join(hidden))
           if not any(not p.startswith("backlog/") for p in paths):
               sys.exit("the agent changed no files outside the task record")
           PY
           then
             fail "the finished task failed the publish job's checks (see the log for the reason)."
           fi
-          if ! GH_TOKEN="$GH_READ" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import backlog_consistency as b; sys.exit(b.main(sys.argv[2:]))' \
+          if ! python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import backlog_consistency as b; sys.exit(b.main(sys.argv[2:]))' \
             "$RUNNER_TEMP/trusted/scripts" --pr --root "$PWD" --base "$MAIN_SHA" --branch "$BRANCH" \
-            --author "$PR_AUTHOR" --output artifacts/task-link.json > artifacts/consistency.out; then
-            ERRORS=$(python3 -I -c 'import json; print("; ".join(json.load(open("artifacts/task-link.json")).get("errors") or ["the check could not run"]))' 2>/dev/null || echo "the check could not run")
+            --author "$PR_AUTHOR" --output "$RUNNER_TEMP/task-link.json" > "$RUNNER_TEMP/consistency.out"; then
+            ERRORS=$(python3 -I -c 'import json, sys; print("; ".join(json.load(open(sys.argv[1])).get("errors") or ["the check could not run"]))' "$RUNNER_TEMP/task-link.json" 2>/dev/null || echo "the check could not run")
             fail "backlog_consistency.py --pr failed (scope or task record): $ERRORS"
+          fi
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+      - name: Push the work and mark the PR ready
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          TASK: ${{ needs.implement.outputs.task }}
+          COMMIT: ${{ steps.check.outputs.commit }}
+        run: |
+          set -euo pipefail
+          fail() {
+            echo "reason=$(printf '%s' "$1" | tr -d '\n' | cut -c1-500)" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Repository secret FACTORY_TOKEN is not set; the owner must create it."
+            exit 1
           fi
           # A plain push: it is refused, not forced, if the branch moved meanwhile.
           if ! git -c core.hooksPath=/dev/null -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \

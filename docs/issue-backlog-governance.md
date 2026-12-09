@@ -194,10 +194,10 @@ default). It runs one at a time per PR. It then:
    hooks or replacement objects because the agent can write to `.git`;
 4. (`publish` job, a fresh runner that runs no agent-written code) fetches the
    bundle and, using the scripts from `main` and the task header from the claim
-   commit, fails unless the task's `Scope`, `Branch`, `Issue` and `Verify` lines
+   commit, fails unless the work is exactly one commit on the claim commit, the task's `Scope`, `Branch`, `Issue` and `Verify` lines
    and its acceptance criteria are unchanged, the task is Done with every
    criterion checked, no Backlog file other than the task's own record changed,
-   and at least one file outside `backlog/` changed. It then runs
+   nothing under `artifacts/` (which the scope check ignores) changed, and at least one file outside `backlog/` changed. It then runs
    `backlog_consistency.py --pr` to check every changed path is inside `Scope`,
    pushes the verified commit with `FACTORY_TOKEN` (so `Quality`, `Task link`
    and the code review start; the `Verify` commands are rerun there by

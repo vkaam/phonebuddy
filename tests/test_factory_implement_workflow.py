@@ -56,6 +56,9 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
         self.assertIn(pin, CLAUDE)
         self.assertNotIn('CLAUDE_CODE_OAUTH_TOKEN', PUBLISH + REPORT)
         self.assertIn('GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}', PUBLISH)
+        # Only the push step holds the owner token, not the step that reads the untrusted bundle.
+        before_push = PUBLISH.split('- name: Push the work and mark the PR ready', 1)[0]
+        self.assertNotIn('FACTORY_TOKEN', before_push)
         self.assertNotIn('secrets.', WORKFLOW.split('\njobs:', 1)[0])
 
     def test_publish_job_runs_no_agent_written_code(self):
@@ -82,10 +85,21 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
                      'the task is not Done with every acceptance criterion checked',
                      "changed Backlog files other than the task's own record",
                      'the agent changed no files outside the task record',
-                     'git merge-base --is-ancestor "$CLAIM_SHA" "$COMMIT"'):
+                     'git rev-parse "$COMMIT^@")" = "$CLAIM_SHA"'):
             self.assertIn(text, PUBLISH)
         self.assertIn('CLAIM_SHA: ${{ github.event.pull_request.head.sha }}', WORKFLOW)
         self.assertLess(PUBLISH.index('backlog_consistency'), PUBLISH.index('push "https'))
+        self.assertIn('which the scope check ignores', PUBLISH)
+        self.assertIn('not exactly one commit on the claim commit', PUBLISH)
+        self.assertIn('git bundle verify', PUBLISH)
+        # Reports are written outside the checkout, which the bundle controls.
+        self.assertNotIn('artifacts/', PUBLISH.replace('under artifacts/', '').replace('artifacts/, which', ''))
+        self.assertIn('"$RUNNER_TEMP/task-link.json"', PUBLISH)
+
+    def test_agent_written_text_is_never_posted_as_the_failure_reason(self):
+        self.assertIn('reason: ${{ steps.gate.outputs.reason }}\n', IMPLEMENT)
+        self.assertNotIn('steps.check.outputs.reason', IMPLEMENT)
+        self.assertNotIn('reason=', COMMIT_STEP)
 
     def test_verify_commands_come_from_the_claim_commit_and_run_without_a_shell(self):
         self.assertIn('VERIFY_COMMAND.fullmatch', IMPLEMENT)
