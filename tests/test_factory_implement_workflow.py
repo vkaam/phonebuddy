@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / '.github/workflows/factory-implement.yml').read_text()
-TRIGGER = WORKFLOW.split('jobs:', 1)[0].split('\non:', 1)[1]
+TRIGGER = WORKFLOW.split('\npermissions:', 1)[0].split('\non:', 1)[1]
 JOB_IF = WORKFLOW.split('    if: >-\n', 1)[1].split('    runs-on:', 1)[0]
 STEPS = WORKFLOW.split('    steps:', 1)[1]
 CHECK = STEPS.split('- name: Check scope and rerun the Verify commands', 1)[1].split('- name: Push', 1)[0]
