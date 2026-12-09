@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-09T19:11:00Z'
-updated_date: '2026-12-09T19:30:00Z'
+updated_date: '2026-12-09T19:34:00Z'
 labels: []
 dependencies: []
 ordinal: 124000
@@ -43,6 +43,8 @@ A claim opens a draft [TASK-n] PR, but only an interactive agent session impleme
 
 <!-- SECTION:NOTES:BEGIN -->
 Scope and verify checks run from a copy of scripts/ taken from origin/main before the agent starts. Verify commands must match triage_automerge.VERIFY_COMMAND and are run without a shell. Live behavior (FACTORY_AUTOPILOT on, real claim PR) is not proven here and belongs in a separate follow-up task.
+
+Review round 1 (c9d6846) fixes: header lines compared against the claim commit, task must be Done and only its own record may change under backlog/, verify commands re-derived from the claim commit, fresh trusted scripts and fresh-repository push, failure() || cancelled(), npm install without the token.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

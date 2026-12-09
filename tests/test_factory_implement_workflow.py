@@ -63,8 +63,9 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
 
     def test_scope_and_verify_run_in_the_workflow_from_main_scripts(self):
         self.assertIn('git archive origin/main scripts', WORKFLOW)
-        self.assertIn('trusted/scripts/backlog_consistency.py', CHECK)
-        self.assertIn('--pr --root "$PWD"', CHECK)
+        self.assertIn('trusted-after/scripts/backlog_consistency.py', CHECK)
+        self.assertIn('--pr --root "$PWD" --base "$MAIN_SHA"', CHECK)
+        self.assertIn('g archive "$MAIN_SHA" scripts', CHECK)
         self.assertIn('VERIFY_COMMAND.fullmatch', WORKFLOW)
         self.assertIn('Verify command failed', CHECK)
         # The task record is read from main's loader, and scope is checked before verify and push.
@@ -73,14 +74,34 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
         self.assertIn('the agent changed nothing.', CHECK)
 
     def test_pushes_without_force_then_marks_ready(self):
-        self.assertIn('push origin "HEAD:refs/heads/$BRANCH"', PUSH)
-        self.assertLess(PUSH.index('push origin'), PUSH.index('gh pr ready'))
-        self.assertEqual(WORKFLOW.count('git -c "http.extraheader'), 1)
-        self.assertEqual(WORKFLOW.count('push origin'), 1)
+        self.assertIn('push "https://github.com/$REPO.git" "$COMMIT:refs/heads/$BRANCH"', PUSH)
+        self.assertLess(PUSH.index('push "https'), PUSH.index('gh pr ready'))
+        self.assertEqual(WORKFLOW.count('http.extraheader'), 1)
+        self.assertEqual(WORKFLOW.count(' push '), 1)
+        # Pushed from a fresh repository, so nothing the agent left in .git can run or redirect the token.
+        self.assertIn('git init -q "$RUNNER_TEMP/push"', PUSH)
+        self.assertIn('git fetch -q "$GITHUB_WORKSPACE" "$COMMIT"', PUSH)
+
+    def test_the_agent_cannot_widen_scope_or_finish_without_doing_the_work(self):
+        for text in ('"Scope", "Branch", "Issue", "Verify"', 'never amends the task header',
+                     'the task is not Done with every acceptance criterion checked',
+                     'changed Backlog files other than the task\'s own record',
+                     'the agent changed no files outside the task record',
+                     'CLAIM_SHA: ${{ github.event.pull_request.head.sha }}'):
+            self.assertIn(text, CHECK)
+        # Verify commands come from the claim commit, not a file inside the checkout.
+        self.assertNotIn('task.env', WORKFLOW)
+        self.assertIn('GIT_NO_REPLACE_OBJECTS=1', CHECK)
+        self.assertIn('core.hooksPath=/dev/null', CHECK)
+
+    def test_the_backlog_install_never_sees_the_factory_token(self):
+        install = STEPS.split('- name: Install the Backlog CLI', 1)[1].split('- name:', 1)[0]
+        self.assertIn('npm install --global backlog.md@', install)
+        self.assertNotIn('TOKEN', install)
 
     def test_failure_leaves_a_draft_comments_and_never_retries(self):
         report = STEPS.split('- name: Report the failure', 1)[1]
-        self.assertIn('if: failure()', report)
+        self.assertIn('if: failure() || cancelled()', report)
         self.assertIn('gh pr comment "$PR"', report)
         self.assertIn('gh issue comment "$ISSUE"', report)
         self.assertIn('stays a draft and nothing was retried', report)
