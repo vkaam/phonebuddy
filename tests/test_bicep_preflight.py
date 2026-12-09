@@ -486,7 +486,7 @@ class FoundationIsolationTests(unittest.TestCase):
 
 def media_template():
     ports = (
-        ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
+        ('Tcp', '80'), ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
         ('Tcp', '5349'), ('Udp', '5349'), ('Udp', '10000-20000'), ('Tcp', '22'),
     )
     return {

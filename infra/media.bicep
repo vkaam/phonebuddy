@@ -82,6 +82,19 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
   properties: {
     securityRules: [
       {
+        name: 'AllowAcmeHttpValidation'
+        properties: {
+          priority: 90
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourcePortRange: '*'
+          sourceAddressPrefix: 'Internet'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '80'
+        }
+      }
+      {
         name: 'AllowWebRtcSignalingTls'
         properties: {
           priority: 100

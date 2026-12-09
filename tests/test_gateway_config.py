@@ -40,6 +40,20 @@ class GatewayRuntimeValidationTests(unittest.TestCase):
 
 
 class GatewayConfigRenderingTests(unittest.TestCase):
+    def test_gateway_and_turn_media_ports_do_not_overlap(self):
+        root = Path(__file__).resolve().parents[1] / 'infra/gateway'
+        def settings(path):
+            return dict(line.split('=', 1) for line in path.read_text().splitlines()
+                        if '=' in line and not line.startswith(('#', ';')))
+        rtp = settings(root / 'asterisk/rtp.conf')
+        turn = settings(root / 'coturn/turnserver.conf.template')
+        rtp_ports = set(range(int(rtp['rtpstart']), int(rtp['rtpend']) + 1))
+        turn_ports = set(range(int(turn['min-port']), int(turn['max-port']) + 1))
+        self.assertTrue(rtp_ports)
+        self.assertTrue(turn_ports)
+        self.assertFalse(rtp_ports & turn_ports)
+        self.assertTrue((rtp_ports | turn_ports) <= set(range(10000, 20001)))
+
     def test_turn_configuration_uses_secret_auth_and_denies_private_peers(self):
         template = (Path(__file__).resolve().parents[1]
                     / 'infra/gateway/coturn/turnserver.conf.template').read_text(encoding='utf-8')

@@ -624,14 +624,14 @@ def validate_media(template):
     inbound = [rule.get('properties', {}) for rule in rules
                if rule.get('properties', {}).get('direction') == 'Inbound']
     expected_inbound = {
-        ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
+        ('Tcp', '80'), ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
         ('Tcp', '5349'), ('Udp', '5349'), ('Udp', '10000-20000'), ('Tcp', '22'),
     }
     actual_inbound = {
         (rule.get('protocol'), rule.get('destinationPortRange')) for rule in inbound
     }
     if actual_inbound != expected_inbound:
-        raise ValueError('Public media ingress must match the reviewed WSS, TURN, and bounded RTP ports')
+        raise ValueError('Public media ingress must match the reviewed ACME, WSS, TURN, and bounded RTP ports')
     if any(rule.get('sourceAddressPrefix') != 'Internet'
            for rule in inbound if rule.get('destinationPortRange') != '22'):
         raise ValueError('Public media rules must state the Internet source boundary explicitly')

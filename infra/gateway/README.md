@@ -14,19 +14,20 @@ internal control. Public inbound is limited to:
 
 | Protocol and port | Purpose |
 | --- | --- |
+| TCP 80 | Let's Encrypt HTTP-01 validation and renewal |
 | TCP 443 | Asterisk secure WebSocket signaling and TLS |
 | UDP/TCP 3478 | TURN allocations |
 | UDP/TCP 5349 | TURN over TLS |
-| UDP 10000–20000 | Bounded RTP/WebRTC media |
+| UDP 10000–20000 | Asterisk RTP (10000–14999) and TURN relay (15000–20000) |
 
 SSH is permitted only from the VNet's Bastion subnet. The VM has no public SSH
 rule; ARI and other control endpoints must remain private in the selected
 gallery image. Bastion is a billable service and the VM is always on. Review
 current prices, quota and the deployment preview before enabling media capacity.
 
-The generated Azure DNS label is only a stable public endpoint for discovery.
-Create the approved custom DNS A record for `gatewayFqdn` and issue a certificate
-whose SAN includes that name. The certificate and private key are runtime
+Use the generated Azure DNS label as `gatewayFqdn` unless a custom name is
+configured. Issue a certificate whose SAN includes that name. The certificate
+and private key are runtime
 inputs and must be mounted at `/run/phonebuddy/certificates/`; they are never
 template parameters or repository files.
 

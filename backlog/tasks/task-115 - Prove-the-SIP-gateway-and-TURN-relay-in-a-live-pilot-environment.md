@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T17:54:00Z'
+updated_date: '2026-12-09T18:04:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -13,6 +13,19 @@ references:
   - infra/media.bicep
   - infra/gateway/README.md
   - infra/gateway/render_config.py
+  - infra/gateway/asterisk/rtp.conf
+  - infra/gateway/coturn/turnserver.conf.template
+  - tests/test_gateway_config.py
+  - scripts/check_bicep.py
+  - tests/test_bicep_preflight.py
+modified_files:
+  - infra/gateway/asterisk/rtp.conf
+  - infra/gateway/coturn/turnserver.conf.template
+  - tests/test_gateway_config.py
+  - infra/gateway/README.md
+  - infra/media.bicep
+  - scripts/check_bicep.py
+  - tests/test_bicep_preflight.py
 priority: high
 type: task
 ordinal: 98000
@@ -39,10 +52,11 @@ Split from TASK-65 on 2026-11-19 after its PR (#83) merged with only the Bicep p
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Inspect the existing media infrastructure and select a reproducible, pinned Azure VM image build and protected runtime configuration compatible with the approved pilot.
-2. Implement and test the gateway image and controlled test path within the recorded scope.
-3. In the authorized pilot, retain evidence for forced-TURN bidirectional audio, TLS, private management, draining and rollback.
-4. Run the required repository checks and independently review all acceptance evidence.
+1. Build a versioned Ubuntu 24.04 gateway image with Azure VM Image Builder, pinned Asterisk and coturn packages, source-bound configuration, and provenance in an Azure Compute Gallery.
+2. Use the existing Azure public DNS name. Allow HTTP port 80 for Let's Encrypt HTTP-01 validation; renew automatically and reload Asterisk and coturn only after a successful renewal. Keep private keys and gateway credentials server-side with access restricted to the services.
+3. Provision the existing Bicep media network and single gateway VM with private management. Partition Asterisk RTP and TURN relay ports, and test the rendered runtime configuration.
+4. Exercise a controlled browser-to-SIP call with relay-only ICE, bidirectional audio, certificate and private management checks; test draining and image rollback and retain evidence.
+5. Run required checks and independent review before finalizing.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -53,4 +67,12 @@ Claim verified on 2026-12-09; current Azure subscription resource inventory retu
 Owner identified the existing project subscription and resource group for the pilot. Dev resource group is rg-pb-dev-francecentral-foundation; it has no gateway VM or Compute Gallery. Listing certificates in the dev Key Vault returned ForbiddenByRbac. Local baseline passed with Homebrew Bash and a temporary Playwright browser; Bicep baseline passed using the installed Bicep binary.
 
 2026-12-09: Owner authorized Azure DNS and certificate without a custom-domain requirement. An incremental Bicep deployment matching the gateway public-IP resource in infra/media.bicep created pip-pb-dev-media in the dev foundation resource group. Azure reports pb-dev-ync4gkw5lgvn6.francecentral.cloudapp.azure.com -> 40.89.189.2 and public DNS resolution was verified. The unattached Standard public IP is billable. A publicly trusted certificate has not been issued: the gateway and an ACME validation/renewal endpoint do not yet exist; Key Vault certificate access previously returned ForbiddenByRbac. The temporary deployment source was an extracted equivalent of the checked-in public-IP resource; the complete media deployment must retain the existing DNS label and public IP.
+
+Gateway review found Asterisk RTP and coturn relay both configured to bind UDP 10000-20000 on the same VM; partition the existing permitted range to avoid port conflicts. Azure VM Image Builder provider is not registered in the current subscription.
+
+Enabled Microsoft.VirtualMachineImages provider registration for the authorized gateway image build. Proposed plan introduces HTTP port 80 for ACME validation and automated certificate renewal; this is a material network and operational design decision requiring review under the task-execution guide.
+
+Owner approved the image and HTTP-01 renewal design on 2026-12-09; Azure VM Image Builder provider registration reached Registered.
+
+Owner approved HTTP-01 on 2026-12-09. Microsoft.VirtualMachineImages and Microsoft.Compute providers are Registered; France Central reports four total and four B-series vCPUs available. Implemented distinct Asterisk RTP and TURN relay ranges, permitted TCP 80 in the opt-in media template, and updated the infrastructure policy tests. Full local baseline and Bicep checks passed. Gateway image, runtime bootstrap, certificate issuance and live verification remain outstanding.
 <!-- SECTION:NOTES:END -->
