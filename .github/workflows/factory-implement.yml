@@ -102,9 +102,11 @@ jobs:
           case "$LIVE" in OPEN\ *) ;; *) fail "issue #$ISSUE is not open." ;; esac
           case ",${LIVE#OPEN }," in *,approved,*) ;; *) fail "issue #$ISSUE no longer has the approved label." ;; esac
           gh issue view "$ISSUE" --repo "$REPO" --json number,title,body --jq '"# Issue #\(.number): \(.title)\n\n\(.body)"' > artifacts/issue.md
-          echo "task=$TASK" >> "$GITHUB_OUTPUT"
-          echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
-          echo "verify=${OUT#* }" >> "$GITHUB_OUTPUT"
+          {
+            echo "task=$TASK"
+            echo "issue=$ISSUE"
+            echo "verify=${OUT#* }"
+          } >> "$GITHUB_OUTPUT"
       - name: Implement the task with Claude
         uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1
         with:
@@ -215,14 +217,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/trusted"
           mkdir -p "$RUNNER_TEMP/trusted"
           git archive "$MAIN_SHA" scripts | tar -x -C "$RUNNER_TEMP/trusted"
-          [ -f "$RUNNER_TEMP/work/work.bundle" ] && git bundle verify -q "$RUNNER_TEMP/work/work.bundle" \
-            || fail "the implemented work bundle is missing or invalid."
+          if [ ! -f "$RUNNER_TEMP/work/work.bundle" ] || ! git bundle verify -q "$RUNNER_TEMP/work/work.bundle"; then
+            fail "the implemented work bundle is missing or invalid."
+          fi
           git fetch -q "$RUNNER_TEMP/work/work.bundle" refs/heads/implemented:refs/heads/implemented \
             || fail "the implemented commit could not be read."
           COMMIT=$(git rev-parse refs/heads/implemented)
           # A legitimate run is exactly one commit on the claim: the agent has no git.
-          [ "$(git rev-list --count "$CLAIM_SHA..$COMMIT")" = 1 ] && [ "$(git rev-parse "$COMMIT^@")" = "$CLAIM_SHA" ] \
-            || fail "the implemented work is not exactly one commit on the claim commit."
+          if [ "$(git rev-list --count "$CLAIM_SHA..$COMMIT")" != 1 ] || [ "$(git rev-parse "$COMMIT^@")" != "$CLAIM_SHA" ]; then
+            fail "the implemented work is not exactly one commit on the claim commit."
+          fi
           git checkout -q --detach "$COMMIT"
           # Scope, Branch, Issue and Verify and the acceptance criteria are compared with the claim commit.
           if ! TASK="$TASK" COMMIT="$COMMIT" python3 -I - <<'PY'

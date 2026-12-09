@@ -85,7 +85,7 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
                      'the task is not Done with every acceptance criterion checked',
                      "changed Backlog files other than the task's own record",
                      'the agent changed no files outside the task record',
-                     'git rev-parse "$COMMIT^@")" = "$CLAIM_SHA"'):
+                     'git rev-parse "$COMMIT^@")" != "$CLAIM_SHA"'):
             self.assertIn(text, PUBLISH)
         self.assertIn('CLAIM_SHA: ${{ github.event.pull_request.head.sha }}', WORKFLOW)
         self.assertLess(PUBLISH.index('backlog_consistency'), PUBLISH.index('push "https'))
