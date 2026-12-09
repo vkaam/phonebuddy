@@ -1,12 +1,12 @@
 ---
-id: TASK-147
+id: TASK-149
 title: Issue 203 - Add the Factory implement workflow
 status: To Do
 assignee: []
 created_date: '2026-12-09T19:11:00Z'
 labels: []
 dependencies: []
-ordinal: 122000
+ordinal: 124000
 ---
 
 ## Description
