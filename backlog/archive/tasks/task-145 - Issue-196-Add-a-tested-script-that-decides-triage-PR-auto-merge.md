@@ -4,6 +4,7 @@ title: Issue 196 - Add a tested script that decides triage PR auto-merge
 status: To Do
 assignee: []
 created_date: '2026-12-09T17:33:00Z'
+updated_date: '2026-12-09T19:03:00Z'
 labels: []
 dependencies: []
 ordinal: 120000
@@ -29,3 +30,9 @@ Triage PRs only change backlog/ yet the owner must merge each by hand. When the 
 - [ ] #5 Owner review when any Verify command is not one of the repository standard check commands
 - [ ] #6 tests/test_triage_automerge.py covers the auto-merge case and each owner-review reason
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Superseded by TASK-144 (PR #197), which delivered this work. Archived unclaimed as a duplicate.
+<!-- SECTION:NOTES:END -->
