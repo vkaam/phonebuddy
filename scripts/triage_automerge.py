@@ -27,6 +27,9 @@ VERIFY_PREFIXES = (
     'python3 -B -m unittest',
 )
 TASK_FILE = re.compile(r'(^|/)backlog/tasks/task-\d+ - [^/]+\.md$')
+# A whole command: an allowed prefix plus plain arguments, with no shell operators.
+VERIFY_COMMAND = re.compile(
+    '(?:' + '|'.join(re.escape(p) for p in VERIFY_PREFIXES) + r')(?: [A-Za-z0-9_./=:@-]+)*')
 BRANCH = re.compile(r'^agent/gh-\d+-[a-z0-9][a-z0-9-]*$')
 
 
@@ -93,7 +96,7 @@ def decide(task_files, issue_text, extra_reasons=()):
             elif not named_in(issue_text, item):
                 reasons.append(f'{name}: scope "{item}" is not named in the issue')
         for command in (c.strip() for c in verify.split(';') if c.strip()):
-            if not command.startswith(VERIFY_PREFIXES):
+            if not VERIFY_COMMAND.fullmatch(command):
                 reasons.append(f'{name}: Verify command "{command}" is not a standard check')
     if total > MAX_SCOPE_PATHS:
         reasons.append(f'{total} scope paths in total (limit {MAX_SCOPE_PATHS})')

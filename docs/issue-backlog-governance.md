@@ -85,7 +85,8 @@ by `claude.yml` never start it. It runs one at a time per issue. It then:
    protected path (`.github/`, `.claude/`, `scripts/`, `infra/`, `AGENTS.md`,
    this document, `backlog/config.yml`); every scope path is named in the issue
    text exactly (a longer path in the issue does not justify a shorter one); and
-   every `Verify:` command starts with a standard check (`scripts/quality.py`,
+   every `Verify:` command is exactly one standard check with plain arguments and
+   no shell operators (`scripts/quality.py`,
    `scripts/check.py`, `scripts/run_required_unittests.py`,
    `scripts/backlog_consistency.py` or `-m unittest`). Otherwise it comments the
    reasons on the PR and leaves it open for the owner to review and merge.
