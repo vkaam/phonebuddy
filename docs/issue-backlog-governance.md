@@ -76,7 +76,20 @@ by `claude.yml` never start it. It runs one at a time per issue. It then:
    the log shows the working tree after the agent, and the failure names the
    paths outside `backlog/`;
 4. otherwise pushes `triage/gh-N` and opens a PR with `Refs #N` that changes
-   only `backlog/`, for the owner to review.
+   only `backlog/`;
+5. runs `scripts/triage_automerge.py` from `main` over the drafted task files and
+   the issue text. It enables GitHub auto-merge (squash, after `Quality` and
+   `Task link` pass) only when every change is a new task file and: there are
+   at most 5 tasks and 10 scope paths in total; each `Branch:` is
+   `agent/gh-N-short-name`; no scope is a wildcard, the whole repository or a
+   protected path (`.github/`, `.claude/`, `scripts/`, `infra/`, `AGENTS.md`,
+   this document, `backlog/config.yml`); every scope path is named in the issue
+   text exactly (a longer path in the issue does not justify a shorter one); and
+   every `Verify:` command is exactly one standard check with plain arguments and
+   no shell operators (`scripts/quality.py`,
+   `scripts/check.py`, `scripts/run_required_unittests.py`,
+   `scripts/backlog_consistency.py` or `-m unittest`). Otherwise it comments the
+   reasons on the PR and leaves it open for the owner to review and merge.
 
 It needs the repository secrets `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_TOKEN`
 (the same owner-created token as the claim job: a fine-grained token limited to
@@ -87,7 +100,8 @@ permission). PRs made with the default `GITHUB_TOKEN` do not start
 scope, claims or implements tasks, pushes or merges; the workflow itself pushes.
 The Claude action runs with the read-only `GITHUB_TOKEN`, because its actor
 permission check is refused (403) when given the owner's fine-grained token.
-Drafted tasks are a proposal until the owner merges the PR. Live proof against
+Drafted tasks are a proposal until the PR merges: the owner merges it, or
+auto-merge does when step 5 finds the scope small. Live proof against
 a real approval is a separate follow-up task.
 
 ### 3. Claim
