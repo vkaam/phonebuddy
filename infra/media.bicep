@@ -36,6 +36,8 @@ param adminSshPublicKey string
 
 @description('Linux VM size. Confirm media capacity and regional quota before deployment.')
 param gatewayVmSize string = 'Standard_B2ms'
+@description('Public IP resource name; use a distinct name when deploying in a different region.')
+param gatewayPublicIpName string = 'pip-pb-${environment}-media'
 
 var tags = {
   environment: environment
@@ -49,7 +51,6 @@ var gatewaySubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 0)
 var bastionSubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 1)
 var privateGatewayAddress = cidrHost(gatewaySubnetPrefix, 4)
 var gatewayName = 'vm-pb-${environment}-media'
-var gatewayPublicIpName = 'pip-pb-${environment}-media'
 var bastionPublicIpName = 'pip-pb-${environment}-bastion'
 var nsgName = 'nsg-pb-${environment}-media'
 

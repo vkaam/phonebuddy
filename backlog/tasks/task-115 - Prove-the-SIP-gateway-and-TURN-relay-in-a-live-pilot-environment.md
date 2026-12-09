@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T19:55:00Z'
+updated_date: '2026-12-09T20:07:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -97,6 +97,8 @@ Split from TASK-65 on 2026-11-19 after its PR (#83) merged with only the Bicep p
 3. Provision the existing Bicep media network and single gateway VM with private management. Partition Asterisk RTP and TURN relay ports, and test the rendered runtime configuration.
 4. Exercise a controlled browser-to-SIP call with relay-only ICE, bidirectional audio, certificate and private management checks; test draining and image rollback and retain evidence.
 5. Run required checks and independent review before finalizing.
+
+6. Use Belgium Central for the pilot as authorized after France Central capacity was unavailable; preserve the existing France public IP.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -121,4 +123,8 @@ Created Azure gallery pbdevgatewayync4gkw5lgvn6, image definition phonebuddy-gat
 First Azure image build failed before VM creation because Microsoft.ContainerInstance was unregistered; registered that provider. Local integration showed chan_sip claimed the SIP WebSocket protocol, so disabled it. With PJSIP WebSocket running, an Asterisk call to the loopback SIP peer completed and echoed 401 RTP packets. Added the browser relay-only call harness and controlled peer; focused, Bicep and full local baseline checks pass. Live Azure image and call are still pending.
 
 Azure image build operation 7f51c68f-bba0-4747-a627-1221add5e006 failed at VM preflight: Standard_B2ms has France Central capacity restriction. The current subscription reports no unrestricted compatible x64 Gen2 VM under its current quota in that region. Added configurable builder size and a controlled live-call runner with ephemeral RSA-encrypted test credential transport. Local container tests verified Asterisk and coturn serve new certificates after reload without service restart, and verified the encrypted credential handoff. Full local baseline and Bicep baseline passed; live Azure acceptance remains unproven.
+
+Owner authorized the easier region on 2026-12-09 after being informed that France Central has no compatible capacity; Belgium Central has suitable x64 VM quota and the pinned Ubuntu image. Proceed with Belgium resources in the existing dev resource group, preserving the existing France public IP until separately addressed.
+
+Belgium gateway public IP pip-pb-dev-media-be was created in the existing dev resource group after an Azure what-if showed one new resource. Azure and public DNS resolve pb-dev-ync4gkw5lgvn6.belgiumcentral.cloudapp.azure.com to 74.152.66.73. The earlier France IP remains reserved. The image submitter now accepts a build region and media Bicep permits a distinct public IP resource name. Focused, Bicep and full local baseline checks pass.
 <!-- SECTION:NOTES:END -->

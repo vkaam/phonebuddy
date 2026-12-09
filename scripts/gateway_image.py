@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--certbot-version', required=True)
     parser.add_argument('--openssl-version', required=True)
     parser.add_argument('--builder-vm-size', default='Standard_B2ms')
+    parser.add_argument('--location', help='Azure region for the build and image replica')
     args = parser.parse_args()
     if git('status', '--porcelain', '--untracked-files=normal'):
         parser.error('the checkout must be clean so the image matches its source revision')
@@ -50,6 +51,8 @@ def main():
         'opensslVersion': args.openssl_version,
         'builderVmSize': args.builder_vm_size,
     }
+    if args.location:
+        parameters['location'] = args.location
     subprocess.run(['az', 'deployment', 'group', 'create', '--resource-group', args.resource_group,
                     '--name', 'gateway-image-template', '--template-file',
                     str(ROOT / 'infra/gateway/image-builder.bicep'), '--parameters',
