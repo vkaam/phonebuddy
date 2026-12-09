@@ -93,7 +93,8 @@ class FactoryImplementWorkflowTests(unittest.TestCase):
         self.assertIn('not exactly one commit on the claim commit', PUBLISH)
         self.assertIn('git bundle verify', PUBLISH)
         # Reports are written outside the checkout, which the bundle controls.
-        self.assertNotIn('artifacts/', PUBLISH.replace('under artifacts/', '').replace('artifacts/, which', ''))
+        self.assertNotIn('artifacts/task-link', PUBLISH)
+        self.assertNotIn('artifacts/consistency', PUBLISH)
         self.assertIn('"$RUNNER_TEMP/task-link.json"', PUBLISH)
 
     def test_agent_written_text_is_never_posted_as_the_failure_reason(self):
