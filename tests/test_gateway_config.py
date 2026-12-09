@@ -40,6 +40,29 @@ class GatewayRuntimeValidationTests(unittest.TestCase):
 
 
 class GatewayConfigRenderingTests(unittest.TestCase):
+    def test_controlled_sip_peer_is_loopback_only(self):
+        root = Path(__file__).resolve().parents[1] / 'infra/gateway/asterisk'
+        pjsip = (root / 'pjsip.conf.template').read_text(encoding='utf-8')
+        dialplan = (root / 'extensions.conf').read_text(encoding='utf-8')
+        self.assertIn('bind=127.0.0.1:5060', pjsip)
+        self.assertIn('contact=sip:127.0.0.1:5066', pjsip)
+        self.assertIn('Dial(PJSIP/controlled-peer,30)', dialplan)
+        self.assertIn('noload => chan_sip.so', (root / 'modules.conf').read_text(encoding='utf-8'))
+
+    def test_gateway_and_turn_media_ports_do_not_overlap(self):
+        root = Path(__file__).resolve().parents[1] / 'infra/gateway'
+        def settings(path):
+            return dict(line.split('=', 1) for line in path.read_text().splitlines()
+                        if '=' in line and not line.startswith(('#', ';')))
+        rtp = settings(root / 'asterisk/rtp.conf')
+        turn = settings(root / 'coturn/turnserver.conf.template')
+        rtp_ports = set(range(int(rtp['rtpstart']), int(rtp['rtpend']) + 1))
+        turn_ports = set(range(int(turn['min-port']), int(turn['max-port']) + 1))
+        self.assertTrue(rtp_ports)
+        self.assertTrue(turn_ports)
+        self.assertFalse(rtp_ports & turn_ports)
+        self.assertTrue((rtp_ports | turn_ports) <= set(range(10000, 20001)))
+
     def test_turn_configuration_uses_secret_auth_and_denies_private_peers(self):
         template = (Path(__file__).resolve().parents[1]
                     / 'infra/gateway/coturn/turnserver.conf.template').read_text(encoding='utf-8')

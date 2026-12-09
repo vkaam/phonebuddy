@@ -14,49 +14,57 @@ internal control. Public inbound is limited to:
 
 | Protocol and port | Purpose |
 | --- | --- |
+| TCP 80 | Let's Encrypt HTTP-01 validation and renewal |
 | TCP 443 | Asterisk secure WebSocket signaling and TLS |
 | UDP/TCP 3478 | TURN allocations |
 | UDP/TCP 5349 | TURN over TLS |
-| UDP 10000–20000 | Bounded RTP/WebRTC media |
+| UDP 10000–20000 | Asterisk RTP (10000–14999) and TURN relay (15000–20000) |
 
 SSH is permitted only from the VNet's Bastion subnet. The VM has no public SSH
 rule; ARI and other control endpoints must remain private in the selected
 gallery image. Bastion is a billable service and the VM is always on. Review
 current prices, quota and the deployment preview before enabling media capacity.
 
-The generated Azure DNS label is only a stable public endpoint for discovery.
-Create the approved custom DNS A record for `gatewayFqdn` and issue a certificate
-whose SAN includes that name. The certificate and private key are runtime
-inputs and must be mounted at `/run/phonebuddy/certificates/`; they are never
-template parameters or repository files.
+Use the generated Azure DNS label as `gatewayFqdn` unless a custom name is
+configured. At first boot the gateway obtains a Let's Encrypt certificate by
+HTTP-01 validation; Certbot renews it and a deploy hook makes the certificate
+and key available to services under `/run/phonebuddy/certificates/`. Private
+keys never appear in template parameters or repository files.
 
 ## Versioned image and runtime configuration
 
-Provide `galleryImageVersionId` as the resource ID of a specific Azure Compute
-Gallery image version, never an image alias or `latest`, and set `releaseVersion`
-to the corresponding reviewed source revision. The image must contain the
-supported Asterisk and coturn releases, required modules, the versioned
-configuration in this directory, and the runtime renderer. Record image build
-provenance and verify the produced image before deploying it. No provider
-credentials or long-lived credentials belong in the image.
+`image-foundation.bicep` creates the Compute Gallery, image definition and a
+restricted image-builder identity. `image-builder.bicep` embeds gateway source
+from the checkout and accepts an exact Ubuntu marketplace version, exact package
+versions, output gallery version and source revision. Build from a clean checkout
+at that revision, retain the Azure build run and gallery image version, and
+verify the image before deploying it. All installed package versions are recorded
+in `/opt/phonebuddy/package-versions.txt`. The media template takes the gallery
+name, image definition and exact version; set `releaseVersion` to the source
+revision. No credentials belong in the image.
 
-The Asterisk templates expose one test-only WebRTC endpoint and an Echo
-extension (`700`); no Fonzer account is needed. The coturn template uses
+After deploying the image foundation, obtain its `builderIdentityId` and
+`galleryImageId` outputs. On a clean checkout, submit the image template with
+`scripts/gateway_image.py`; run `--help` for all required identifiers and pinned
+versions. For the initial pilot, the reviewed versions are Ubuntu marketplace
+`24.04.202612030`, Asterisk `1:20.6.0~dfsg+~cs6.13.40431414-2build5`, coturn
+`4.6.1-1build4`, Certbot `2.9.0-1`, and OpenSSL `3.0.13-0ubuntu3.18`. The
+submitter rejects a dirty checkout or mutable versions. Invoke the resulting
+`aib-phonebuddy-<first-12-commit-characters>-<image-version-with-dashes>`
+template's `Run` action, retain its run output and the exact gallery version,
+and inspect image build logs before deploying it.
+
+The Asterisk templates expose one test-only WebRTC endpoint, an Echo extension
+(`700`) and a controlled SIP peer route (`701`) bound to loopback; no Fonzer
+account is needed. The coturn template uses
 time-limited shared-secret authentication, quota limits, the fixed media range,
-TLS 1.2 or newer, and peer-address restrictions. The test password and TURN
-shared secret are required at runtime through protected environment values.
-Render configurations with:
-
-```sh
-python3 -B infra/gateway/render_config.py --output-dir /run/phonebuddy/runtime
-```
-
-Run that command as the gateway service account with `GATEWAY_PRIVATE_IP`,
-`GATEWAY_PUBLIC_IP`, `GATEWAY_FQDN`, `WEBRTC_TEST_PASSWORD`, and
-`TURN_SHARED_SECRET` supplied by the approved secret/configuration service.
-The renderer writes owner-only files and does not print the values. Never place
-these values in Bicep parameters, command-line arguments, CI artifacts or source
-control. Production provider credentials are not part of this controlled test.
+TLS 1.2 or newer, and peer-address restrictions. At first boot the gateway
+generates a test password and TURN shared secret in a root-only state file. VM
+custom data supplies the public deployment identity; credentials are not passed
+there. Bootstrap renders configuration without printing secrets and starts the
+services only after certificate issuance. Never place credentials in Bicep
+parameters, command-line arguments, CI artifacts or source control. Production
+provider credentials are not part of this test.
 
 Before accepting a release, validate the rendered Asterisk configuration with
 `asterisk -C <rendered-config-dir> -rx 'core show settings'`, check that the WSS
@@ -67,25 +75,34 @@ upstream releases.
 
 ## Controlled call and forced TURN
 
-The live acceptance path is a browser using the temporary `phonebuddy-test`
-credential to register over WSS and call extension 700. Use an isolated browser
-with a synthetic media device; configure its ICE policy to `relay` and point it
-only at this deployment's TURN/TLS endpoint. Capture browser and gateway stats
-showing both sent and received audio bytes, a successful TURN candidate pair,
-the certificate hostname, and the gateway's private management boundary.
-Repeat from a restricted network and retain source SHA, image version, run log,
-and redacted test result. A passing unit test or successful Bicep deployment is
-not a substitute for this call. This live call has not yet been run.
+Run `tests/gateway_sip_peer.py` temporarily on the VM; it listens only on
+loopback and exits after one call. `tests/gateway_call.mjs` uses a browser with
+synthetic audio, registers the test endpoint over WSS, calls extension 701 and
+forces relay-only ICE over TURN/TLS. It checks sent and received RTP, the relay
+candidate and non-silent received audio. Install pinned test-only dependencies
+outside the repository with `npm install --prefix /tmp/phonebuddy-gateway-test
+playwright@1.65.1 sip.js@0.21.2`; set `PHONEBUDDY_TEST_MODULES` to its
+`node_modules` directory. `tests/gateway_live_check.py` starts the peer and
+uses an ephemeral RSA key to retrieve the test password and short-lived TURN
+credential without exposing their plaintext in Azure Run Command output. It
+passes credentials to the browser over stdin, never through command arguments
+or retained artifacts. Capture
+the certificate hostname, management boundary, source SHA, image version and
+redacted test result. A passing unit test or Bicep deployment is not a
+substitute for this call. This live call has not yet been run.
 
 ## Update, drain and rollback
 
-Do not replace the VM image while calls are active. The gateway operator must
-first remove the instance from new-call routing, verify that new registrations
-and dialogs are not being admitted, wait for active channels to end, and retain
-the call count and release identity as evidence. If active calls do not drain
-within the reviewed maintenance window, stop the update and escalate; do not
-force termination to meet a schedule. The pilot has one VM, so maintenance
-interrupts new calls and does not provide transparent failover for active calls.
+Do not replace the VM image while calls are active. On the gateway run
+`python3 -B /opt/phonebuddy/source/gateway_drain.py drain --timeout 300`.
+It closes admission in the dialplan before counting channels. Exit 2 means calls
+remain active: keep admission closed, stop the update and escalate rather than
+forcing termination. Exit 0 confirms no channels remain. Registrations may
+continue, but new controlled calls are rejected while draining. Retain the
+result and release identity as evidence. After a successful update and checks,
+run `python3 -B /opt/phonebuddy/source/gateway_drain.py resume` to reopen
+admission. The pilot has one VM, so maintenance interrupts new calls and does
+not provide transparent failover for active calls.
 
 Deploy a new immutable image version only after the configuration and controlled
 call checks pass. Keep the previous image version and deployment parameters.

@@ -27,7 +27,7 @@ param releaseVersion string
 @minLength(3)
 param gatewayFqdn string
 
-@description('Non-overlapping private address space for this environment media VNet.')
+@description('Non-overlapping /24 IPv4 address space for this environment media VNet.')
 param vnetAddressPrefix string
 
 @description('SSH public key used only through Azure Bastion; password login is disabled.')
@@ -36,6 +36,8 @@ param adminSshPublicKey string
 
 @description('Linux VM size. Confirm media capacity and regional quota before deployment.')
 param gatewayVmSize string = 'Standard_B2ms'
+@description('Public IP resource name; use a distinct name when deploying in a different region.')
+param gatewayPublicIpName string = 'pip-pb-${environment}-media'
 
 var tags = {
   environment: environment
@@ -45,11 +47,10 @@ var tags = {
   releaseVersion: releaseVersion
 }
 var vnetName = 'vnet-pb-${environment}-media'
-var gatewaySubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 0)
-var bastionSubnetPrefix = cidrSubnet(vnetAddressPrefix, 2, 1)
+var gatewaySubnetPrefix = cidrSubnet(vnetAddressPrefix, 26, 0)
+var bastionSubnetPrefix = cidrSubnet(vnetAddressPrefix, 26, 1)
 var privateGatewayAddress = cidrHost(gatewaySubnetPrefix, 4)
 var gatewayName = 'vm-pb-${environment}-media'
-var gatewayPublicIpName = 'pip-pb-${environment}-media'
 var bastionPublicIpName = 'pip-pb-${environment}-bastion'
 var nsgName = 'nsg-pb-${environment}-media'
 
@@ -81,6 +82,19 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
   tags: tags
   properties: {
     securityRules: [
+      {
+        name: 'AllowAcmeHttpValidation'
+        properties: {
+          priority: 105
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourcePortRange: '*'
+          sourceAddressPrefix: 'Internet'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '80'
+        }
+      }
       {
         name: 'AllowWebRtcSignalingTls'
         properties: {
@@ -186,19 +200,6 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
         }
       }
       {
-        name: 'AllowAzurePlatformDns'
-        properties: {
-          priority: 205
-          direction: 'Outbound'
-          access: 'Allow'
-          protocol: 'Udp'
-          sourcePortRange: '*'
-          sourceAddressPrefix: '*'
-          destinationAddressPrefix: 'AzurePlatformDNS'
-          destinationPortRange: '53'
-        }
-      }
-      {
         name: 'AllowNtpUdp'
         properties: {
           priority: 210
@@ -208,19 +209,6 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
           sourcePortRange: '*'
           sourceAddressPrefix: '*'
           destinationAddressPrefix: 'Internet'
-          destinationPortRange: '123'
-        }
-      }
-      {
-        name: 'AllowAzurePlatformTime'
-        properties: {
-          priority: 215
-          direction: 'Outbound'
-          access: 'Allow'
-          protocol: 'Udp'
-          sourcePortRange: '*'
-          sourceAddressPrefix: '*'
-          destinationAddressPrefix: 'AzurePlatformTime'
           destinationPortRange: '123'
         }
       }
@@ -327,6 +315,7 @@ resource bastion 'Microsoft.Network/bastionHosts@2024-05-01' = if (deployMedia) 
     ]
     scaleUnits: 2
   }
+  dependsOn: [mediaNetwork]
 }
 
 resource gatewayNic 'Microsoft.Network/networkInterfaces@2024-05-01' = if (deployMedia) {
@@ -350,6 +339,12 @@ resource gatewayNic 'Microsoft.Network/networkInterfaces@2024-05-01' = if (deplo
   dependsOn: [mediaNetwork]
 }
 
+var gatewayIdentity = deployMedia ? base64(string({
+  GATEWAY_PRIVATE_IP: privateGatewayAddress
+  GATEWAY_PUBLIC_IP: gatewayPublicIp.properties.ipAddress
+  GATEWAY_FQDN: gatewayFqdn
+})) : ''
+
 resource gateway 'Microsoft.Compute/virtualMachines@2024-03-01' = if (deployMedia) {
   name: gatewayName
   location: location
@@ -363,6 +358,9 @@ resource gateway 'Microsoft.Compute/virtualMachines@2024-03-01' = if (deployMedi
     osProfile: {
       computerName: gatewayName
       adminUsername: 'pbadmin'
+      // Only public deployment identity is passed here. The VM creates its
+      // controlled-test credentials locally after boot.
+      customData: base64('#cloud-config\nwrite_files:\n  - path: /etc/phonebuddy/identity.json\n    owner: root:root\n    permissions: "0600"\n    encoding: b64\n    content: ${gatewayIdentity}\n')
       linuxConfiguration: {
         disablePasswordAuthentication: true
         provisionVMAgent: true

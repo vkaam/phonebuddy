@@ -486,10 +486,14 @@ class FoundationIsolationTests(unittest.TestCase):
 
 def media_template():
     ports = (
-        ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
+        ('Tcp', '80'), ('Tcp', '443'), ('Udp', '3478'), ('Tcp', '3478'),
         ('Tcp', '5349'), ('Udp', '5349'), ('Udp', '10000-20000'), ('Tcp', '22'),
     )
     return {
+        'variables': {
+            'gatewaySubnetPrefix': "[cidrSubnet(parameters('vnetAddressPrefix'), 26, 0)]",
+            'bastionSubnetPrefix': "[cidrSubnet(parameters('vnetAddressPrefix'), 26, 1)]",
+        },
         'parameters': {
             'deployMedia': {'defaultValue': False},
             'imageGalleryName': {},
@@ -502,20 +506,18 @@ def media_template():
             {'type': 'Microsoft.Network/virtualNetworks', 'properties': {}},
             {'type': 'Microsoft.Network/networkSecurityGroups', 'properties': {
                 'securityRules': [
-                    {'properties': {'direction': 'Inbound', 'protocol': protocol,
+                    {'properties': {'direction': 'Inbound', 'protocol': protocol, 'priority': 100 + index,
                                    'destinationPortRange': port,
                                    'sourceAddressPrefix': ('10.65.0.64/26' if port == '22'
                                                            else 'Internet')}}
-                    for protocol, port in ports
+                    for index, (protocol, port) in enumerate(ports)
                 ] + [
                     {'properties': {'direction': 'Outbound', 'access': access,
                                    'protocol': protocol, 'destinationPortRange': port,
                                    'destinationAddressPrefix': destination, 'priority': priority}}
                     for access, protocol, port, destination, priority in (
                         ('Allow', 'Udp', '53', 'Internet', 200),
-                        ('Allow', 'Udp', '53', 'AzurePlatformDNS', 205),
                         ('Allow', 'Udp', '123', 'Internet', 210),
-                        ('Allow', 'Udp', '123', 'AzurePlatformTime', 215),
                         ('Allow', 'Tcp', '443', 'Internet', 220),
                         ('Allow', 'Tcp', '5061', 'Internet', 230),
                         ('Allow', 'Udp', '10000-20000', 'Internet', 240),
@@ -532,14 +534,17 @@ def media_template():
                     'publicIPAddress': {'id': '/public-ip'},
                 }}],
             }},
-            {'type': 'Microsoft.Network/bastionHosts', 'properties': {
+            {'type': 'Microsoft.Network/bastionHosts',
+             'dependsOn': ["[resourceId('Microsoft.Network/virtualNetworks', variables('vnetName'))]"],
+             'properties': {
                 'ipConfigurations': [{'name': 'configuration'}],
             }},
             {'type': 'Microsoft.Compute/virtualMachines', 'properties': {
                 'storageProfile': {'imageReference': {
                     'id': "[resourceId(parameters('imageGalleryResourceGroup'), 'Microsoft.Compute/galleries/images/versions', parameters('imageGalleryName'), parameters('gatewayImageName'), parameters('gatewayImageVersion'))]",
                 }},
-                'osProfile': {'linuxConfiguration': {'disablePasswordAuthentication': True}},
+                'osProfile': {'linuxConfiguration': {'disablePasswordAuthentication': True},
+                              'customData': 'identity.json GATEWAY_PRIVATE_IP GATEWAY_PUBLIC_IP GATEWAY_FQDN'},
                 'securityProfile': {'securityType': 'TrustedLaunch', 'uefiSettings': {
                     'secureBootEnabled': True, 'vTpmEnabled': True,
                 }},
@@ -552,6 +557,30 @@ def media_template():
 class MediaTemplateSecurityTests(unittest.TestCase):
     def test_complete_opt_in_media_template_passes(self):
         validate_media(media_template())
+
+    def test_subnets_must_have_valid_distinct_prefixes(self):
+        template = media_template()
+        template['variables']['bastionSubnetPrefix'] = "[cidrSubnet(parameters('vnetAddressPrefix'), 2, 1)]"
+        with self.assertRaisesRegex(ValueError, 'separate /26 subnets'):
+            validate_media(template)
+
+    def test_inbound_priorities_must_be_valid(self):
+        template = media_template()
+        template['resources'][1]['properties']['securityRules'][0]['properties']['priority'] = 90
+        with self.assertRaisesRegex(ValueError, 'priorities must be unique'):
+            validate_media(template)
+
+    def test_bastion_waits_for_network(self):
+        template = media_template()
+        template['resources'][4]['dependsOn'] = []
+        with self.assertRaisesRegex(ValueError, 'Bastion must depend'):
+            validate_media(template)
+
+    def test_gateway_custom_data_cannot_contain_credentials(self):
+        template = media_template()
+        template['resources'][5]['properties']['osProfile']['customData'] += ' TURN_SHARED_SECRET'
+        with self.assertRaisesRegex(ValueError, 'must not place credentials'):
+            validate_media(template)
 
     def test_media_deployment_must_remain_opt_in(self):
         template = media_template()
