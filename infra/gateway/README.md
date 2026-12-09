@@ -50,8 +50,9 @@ versions. For the initial pilot, the reviewed versions are Ubuntu marketplace
 `24.04.202612030`, Asterisk `1:20.6.0~dfsg+~cs6.13.40431414-2build5`, coturn
 `4.6.1-1build4`, Certbot `2.9.0-1`, and OpenSSL `3.0.13-0ubuntu3.18`. The
 submitter rejects a dirty checkout or mutable versions. Invoke the resulting
-`aib-phonebuddy-gateway` template's `Run` action, retain its run output and
-the exact gallery version, and inspect image build logs before deploying it.
+`aib-phonebuddy-<first-12-commit-characters>-<image-version-with-dashes>`
+template's `Run` action, retain its run output and the exact gallery version,
+and inspect image build logs before deploying it.
 
 The Asterisk templates expose one test-only WebRTC endpoint, an Echo extension
 (`700`) and a controlled SIP peer route (`701`) bound to loopback; no Fonzer

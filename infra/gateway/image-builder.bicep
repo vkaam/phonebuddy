@@ -26,7 +26,7 @@ param opensslVersion string
 param location string = resourceGroup().location
 
 resource imageTemplate 'Microsoft.VirtualMachineImages/imageTemplates@2022-07-01' = {
-  name: 'aib-phonebuddy-gateway'
+  name: 'aib-phonebuddy-${take(sourceRevision, 12)}-${replace(imageVersion, '.', '-')}'
   location: location
   tags: { sourceRevision: sourceRevision }
   identity: {
