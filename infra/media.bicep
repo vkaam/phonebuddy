@@ -200,19 +200,6 @@ resource mediaNsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = if (dep
         }
       }
       {
-        name: 'AllowAzurePlatformDns'
-        properties: {
-          priority: 205
-          direction: 'Outbound'
-          access: 'Allow'
-          protocol: 'Udp'
-          sourcePortRange: '*'
-          sourceAddressPrefix: '*'
-          destinationAddressPrefix: 'AzurePlatformDNS'
-          destinationPortRange: '53'
-        }
-      }
-      {
         name: 'AllowNtpUdp'
         properties: {
           priority: 210
@@ -328,6 +315,7 @@ resource bastion 'Microsoft.Network/bastionHosts@2024-05-01' = if (deployMedia) 
     ]
     scaleUnits: 2
   }
+  dependsOn: [mediaNetwork]
 }
 
 resource gatewayNic 'Microsoft.Network/networkInterfaces@2024-05-01' = if (deployMedia) {

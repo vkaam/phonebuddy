@@ -517,7 +517,6 @@ def media_template():
                                    'destinationAddressPrefix': destination, 'priority': priority}}
                     for access, protocol, port, destination, priority in (
                         ('Allow', 'Udp', '53', 'Internet', 200),
-                        ('Allow', 'Udp', '53', 'AzurePlatformDNS', 205),
                         ('Allow', 'Udp', '123', 'Internet', 210),
                         ('Allow', 'Tcp', '443', 'Internet', 220),
                         ('Allow', 'Tcp', '5061', 'Internet', 230),
@@ -535,7 +534,9 @@ def media_template():
                     'publicIPAddress': {'id': '/public-ip'},
                 }}],
             }},
-            {'type': 'Microsoft.Network/bastionHosts', 'properties': {
+            {'type': 'Microsoft.Network/bastionHosts',
+             'dependsOn': ["[resourceId('Microsoft.Network/virtualNetworks', variables('vnetName'))]"],
+             'properties': {
                 'ipConfigurations': [{'name': 'configuration'}],
             }},
             {'type': 'Microsoft.Compute/virtualMachines', 'properties': {
@@ -567,6 +568,12 @@ class MediaTemplateSecurityTests(unittest.TestCase):
         template = media_template()
         template['resources'][1]['properties']['securityRules'][0]['properties']['priority'] = 90
         with self.assertRaisesRegex(ValueError, 'priorities must be unique'):
+            validate_media(template)
+
+    def test_bastion_waits_for_network(self):
+        template = media_template()
+        template['resources'][4]['dependsOn'] = []
+        with self.assertRaisesRegex(ValueError, 'Bastion must depend'):
             validate_media(template)
 
     def test_gateway_custom_data_cannot_contain_credentials(self):

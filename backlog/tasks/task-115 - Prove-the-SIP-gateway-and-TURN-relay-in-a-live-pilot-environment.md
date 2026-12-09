@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-12-09T21:01:00Z'
+updated_date: '2026-12-09T21:06:00Z'
 labels: []
 dependencies:
   - TASK-65
@@ -135,4 +135,6 @@ Belgium gateway public IP pip-pb-dev-media-be was created in the existing dev re
 Added a persistent Asterisk admission gate and a drain tool that blocks new controlled calls, waits for all active channels, and refuses an update while any remain. In an isolated Asterisk/SIP test, a first call remained active, a second was rejected during drain, and drain succeeded only after the controlled first call ended. Focused, Bicep and full local baseline checks pass. Belgium image build for the preceding source is running; a source-bound drain-enabled image remains to be built.
 
 Belgium gateway image 1.0.0 from source 5800d3cb8bccf4ad8e4f14243f36db3ad63d244c built successfully and replicated to Belgium. Azure media what-if exposed three template defects: invalid cidrSubnet mask, an inbound priority below 100, and nonexistent AzurePlatformTime service tag. Fixed and covered the subnet and priority rules; the subsequent what-if succeeded with six expected creates and the existing Belgium IP retained. Full local and Bicep baselines pass. Drain-enabled image 1.0.1 from source 552a73e87aac0e5716ef95f685d75fb906ea0ce0 is building.
+
+The first Belgium media deployment failed before creating the VM: Azure rejected Allow with AzurePlatformDNS and Bastion attempted to reference a not-yet-created VNet. Removed the unsupported rule (external NTP and DNS remain allowed; Azure platform DNS is available by default), added the Bastion VNet dependency, and added a regression check. The retry what-if succeeded against the partial deployment; only the Bastion public IP had been created. Full local baseline and Bicep baseline passed.
 <!-- SECTION:NOTES:END -->

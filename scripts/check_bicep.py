@@ -651,7 +651,6 @@ def validate_media(template):
                 if rule.get('properties', {}).get('direction') == 'Outbound']
     expected_outbound = {
         ('Allow', 'Udp', '53', 'Internet'),
-        ('Allow', 'Udp', '53', 'AzurePlatformDNS'),
         ('Allow', 'Udp', '123', 'Internet'),
         ('Allow', 'Tcp', '443', 'Internet'),
         ('Allow', 'Tcp', '5061', 'Internet'),
@@ -707,6 +706,9 @@ def validate_media(template):
     bastion = by_type['Microsoft.Network/bastionHosts'].get('properties', {})
     if not bastion.get('ipConfigurations'):
         raise ValueError('Private administration must use Azure Bastion')
+    if not any('Microsoft.Network/virtualNetworks' in dependency
+               for dependency in by_type['Microsoft.Network/bastionHosts'].get('dependsOn', [])):
+        raise ValueError('Bastion must depend on its virtual network')
     outputs = template.get('outputs', {})
     if any(any(word in name.lower() for word in ('secret', 'password', 'credential', 'token'))
            for name in outputs):
