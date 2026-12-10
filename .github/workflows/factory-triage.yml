@@ -71,6 +71,7 @@ jobs:
           npm install --global backlog.md@1.55.3
           echo "run=true" >> "$GITHUB_OUTPUT"
       - name: Draft tasks with Claude
+        id: draft
         if: steps.gate.outputs.run == 'true'
         uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1
         with:
@@ -96,10 +97,22 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          EXECUTION_FILE: ${{ steps.draft.outputs.execution_file }}
         run: |
           set -euo pipefail
+          # The agent's own closing message, so a failure says why (for example,
+          # why it chose to create no tasks), not only that it created none.
+          agent_said() {
+            [ -n "${EXECUTION_FILE:-}" ] && [ -f "$EXECUTION_FILE" ] || return 0
+            jq -r '[.[] | select(.type == "result") | .result // empty] | last // empty' "$EXECUTION_FILE" 2>/dev/null | head -c 1500 || true
+          }
           fail() {
-            gh issue comment "$ISSUE" --repo "$REPO" --body "Triage drafted no PR: $1 Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+            SAID=$(agent_said)
+            BODY="Triage drafted no PR: $1 Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+            if [ -n "$SAID" ]; then
+              BODY=$(printf '%s\n\nAgent said:\n\n%s' "$BODY" "$(printf '%s\n' "$SAID" | sed 's/^/> /')")
+            fi
+            gh issue comment "$ISSUE" --repo "$REPO" --body "$BODY"
             echo "::error::$1"
             exit 1
           }
