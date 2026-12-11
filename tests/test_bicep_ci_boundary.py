@@ -40,6 +40,49 @@ class BicepWhatIfValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unexpected ignored resource'):
             validate_what_if(result)
 
+    def test_pilot_media_and_gateway_image_resources_are_known_ignores(self):
+        prefix = ('/subscriptions/43c19721-4a1d-49ed-954b-5e8a29b346b1/'
+                  'resourceGroups/rg-pb-dev-francecentral-foundation/providers/')
+        allowed = [
+            'Microsoft.Compute/disks/vm-pb-dev-media-os',
+            'Microsoft.Compute/galleries/pbdevgatewayync4gkw5lgvn6',
+            'Microsoft.Compute/galleries/pbdevgatewayync4gkw5lgvn6/images/phonebuddy-gateway',
+            'Microsoft.Compute/galleries/pbdevgatewayync4gkw5lgvn6/images/phonebuddy-gateway/versions/1.0.1',
+            'Microsoft.Compute/virtualMachines/vm-pb-dev-media',
+            'Microsoft.ManagedIdentity/userAssignedIdentities/id-pb-dev-gateway-image-builder',
+            'Microsoft.Network/bastionHosts/bas-pb-dev-media',
+            'Microsoft.Network/networkInterfaces/vm-pb-dev-media-nic',
+            'Microsoft.Network/networkSecurityGroups/nsg-pb-dev-media',
+            'Microsoft.Network/publicIPAddresses/pip-pb-dev-bastion',
+            'Microsoft.Network/publicIPAddresses/pip-pb-dev-media',
+            'Microsoft.Network/publicIPAddresses/pip-pb-dev-media-be',
+            'Microsoft.Network/virtualNetworks/vnet-pb-dev-media',
+            'Microsoft.VirtualMachineImages/imageTemplates/aib-phonebuddy-552a73e87aac-1-0-1',
+            'Microsoft.VirtualMachineImages/imageTemplates/aib-phonebuddy-gateway',
+        ]
+        result = {'status': 'Succeeded', 'changes': [
+            {'changeType': 'Ignore', 'resourceId': prefix + resource} for resource in allowed]}
+        self.assertEqual(validate_what_if(result), result['changes'])
+        scope = prefix.removesuffix('/providers/')
+        self.assertEqual(validate_what_if(result, scope), result['changes'])
+        rejected = [
+            prefix + 'Microsoft.Compute/virtualMachines/vm-pb-dev-other',
+            prefix + 'Microsoft.Compute/virtualMachines/vm-pb-test-media',
+            prefix + 'Microsoft.Compute/galleries/pbdevgatewayync4gkw5lgvn6/images/other',
+            prefix + 'Microsoft.Compute/galleries/pbdevgatewayync4gkw5lgvn6/images/phonebuddy-gateway/versions/x',
+            prefix + 'Microsoft.Network/publicIPAddresses/pip-pb-dev-other',
+            prefix + 'Microsoft.Network/networkSecurityGroups/nsg-pb-dev-media/securityRules/x',
+            prefix + 'Microsoft.ManagedIdentity/userAssignedIdentities/id-pb-dev-other',
+            prefix + 'Microsoft.VirtualMachineImages/imageTemplates/unreviewed',
+            prefix.replace('rg-pb-dev-francecentral', 'rg-pb-dev-westeurope')
+            + 'Microsoft.Compute/virtualMachines/vm-pb-dev-media',
+        ]
+        for resource_id in rejected:
+            with self.subTest(resource_id=resource_id):
+                with self.assertRaisesRegex(ValueError, 'Unexpected ignored resource'):
+                    validate_what_if({'status': 'Succeeded', 'changes': [
+                        {'changeType': 'Ignore', 'resourceId': resource_id}]})
+
     def test_smart_detection_and_known_conditional_workload_resources_may_be_ignored(self):
         safe_result = {
             'status': 'Succeeded',
