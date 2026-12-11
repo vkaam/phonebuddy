@@ -770,7 +770,8 @@ def validate_what_if(result, expected_scope=None):
     )
     if any(not (change['resourceId'].lower().endswith(expected_ignored_id_suffix)
                or is_conditional_workload_ignore(change['resourceId'])
-               or is_france_data_foundation_ignore(change['resourceId']))
+               or is_france_data_foundation_ignore(change['resourceId'])
+               or is_france_pilot_media_ignore(change['resourceId']))
            for change in ignored):
         raise ValueError(
             'Unexpected ignored resource; only Azure-managed Smart Detection and known '
@@ -840,6 +841,50 @@ def is_france_data_foundation_ignore(resource_id):
     if provider == 'microsoft.storage':
         return (len(tail) == 2 and tail[0] == 'storageaccounts'
                 and bool(re.fullmatch(rf'pb{environment}{suffix}', tail[1])))
+    return False
+
+
+def is_france_pilot_media_ignore(resource_id):
+    """Allow the exact pilot media VM and gateway-image resources (infra/media.bicep, infra/gateway)."""
+    parts = resource_id.strip('/').lower().split('/')
+    if (len(parts) < 8 or parts[0] != 'subscriptions'
+            or parts[2] != 'resourcegroups' or parts[4] != 'providers'
+            or not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', parts[1])):
+        return False
+    group = re.fullmatch(r'rg-pb-(dev|test)-francecentral-foundation', parts[3])
+    if not group:
+        return False
+    env = group[1]
+    provider, tail = parts[5], parts[6:]
+    if provider == 'microsoft.compute':
+        if len(tail) == 2 and tail[0] == 'disks':
+            return tail[1] == f'vm-pb-{env}-media-os'
+        if len(tail) == 2 and tail[0] == 'virtualmachines':
+            return tail[1] == f'vm-pb-{env}-media'
+        gallery = rf'pb{env}gateway[a-z0-9]{{13}}'
+        if tail[:1] == ['galleries'] and len(tail) >= 2 and re.fullmatch(gallery, tail[1]):
+            if len(tail) == 2:
+                return True
+            if tail[2:4] == ['images', 'phonebuddy-gateway']:
+                return (len(tail) == 4
+                        or (len(tail) == 6 and tail[4] == 'versions'
+                            and bool(re.fullmatch(r'\d+\.\d+\.\d+', tail[5]))))
+        return False
+    if provider == 'microsoft.network' and len(tail) == 2:
+        names = {
+            'bastionhosts': {f'bas-pb-{env}-media'},
+            'networkinterfaces': {f'vm-pb-{env}-media-nic'},
+            'networksecuritygroups': {f'nsg-pb-{env}-media'},
+            'publicipaddresses': {f'pip-pb-{env}-bastion', f'pip-pb-{env}-media',
+                                  f'pip-pb-{env}-media-be'},
+            'virtualnetworks': {f'vnet-pb-{env}-media'},
+        }
+        return tail[1] in names.get(tail[0], ())
+    if provider == 'microsoft.managedidentity':
+        return tail == ['userassignedidentities', f'id-pb-{env}-gateway-image-builder']
+    if provider == 'microsoft.virtualmachineimages':
+        return (len(tail) == 2 and tail[0] == 'imagetemplates'
+                and bool(re.fullmatch(r'aib-phonebuddy-(?:[0-9a-f]{12}-\d+-\d+-\d+|gateway)', tail[1])))
     return False
 
 
