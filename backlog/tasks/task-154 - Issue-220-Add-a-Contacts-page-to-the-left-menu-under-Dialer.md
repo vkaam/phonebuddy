@@ -1,9 +1,11 @@
 ---
 id: TASK-154
 title: Issue 220 - Add a Contacts page to the left menu under Dialer
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T11:18:00Z'
+updated_date: '2026-12-11T11:42:00Z'
 labels: []
 dependencies: []
 ordinal: 126000
