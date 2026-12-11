@@ -3,9 +3,11 @@ id: TASK-152
 title: >-
   Issue 216 - Allow the pilot media and gateway-image resources in the dev
   what-if check
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T08:45:00Z'
+updated_date: '2026-12-11T08:53:00Z'
 labels:
   - bug
 dependencies: []
