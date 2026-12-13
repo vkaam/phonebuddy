@@ -1,10 +1,11 @@
 ---
 id: TASK-116
 title: Prove a failed dev release keeps the app available
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-19T04:16:00Z'
-updated_date: '2026-11-19T04:21:00Z'
+updated_date: '2026-12-09T21:17:00Z'
 labels: []
 dependencies:
   - TASK-94
